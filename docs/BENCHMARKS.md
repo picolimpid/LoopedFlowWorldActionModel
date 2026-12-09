@@ -10,7 +10,7 @@ the reading notes. Rows marked *measured* were run here.
 | Role | Benchmark | Model | Why | Where it runs |
 |---|---|---|---|---|
 | **Robotics, primary** | **LIBERO-Plus** (10,030 single-trial cases, 7 shift types, difficulty levels 1-5) | LoopedWAM-E (LIBERO checkpoint, 1/2/4 action loops x 2/5/10 steps) | graded difficulty and distinct shift types; loop depth has a measured, type-dependent effect on it (Looped-WAM: 66.3 / 69.4 / 70.5 / 70.2 at 1-4 loops); MuJoCo only | server01: simulators on CPU (OSMesa), policy on one A6000 |
-| Robotics, second | **RoboCasa-GR1** tabletop (24 tasks x 50 episodes) | LoopedWAM-E (RoboCasa checkpoint) | not saturated, and the only benchmark where LoopedWAM-E's loop count moves success: 43.2 with one action loop, 51.7-53.5 with four | server03 (EGL), two cards |
+| Robotics, second | **RoboCasa-GR1** tabletop (24 tasks x 50 episodes) | LoopedWAM-E (RoboCasa checkpoint) | not saturated, and the only benchmark where LoopedWAM-E's loop count moves success: 43.2-47.4 with one action loop, 50.8-51.6 with two, 51.7-53.5 with four | server03 (EGL), two cards |
 | Robotics, later | **LIBERO-Dynamic** (1,800 episodes, moving targets, policy latency charged) | LoopedWAM-E, Fast-WAM | the only suite where fewer loops can raise success through lower latency | server03 preferred; needs an adapter and an off-protocol per-request latency source |
 | **Long-tail driving, primary** | **NAVSIM v2 navhard two-stage** (5,912 scenes incl. pre-rendered synthetic follow-ups; per-scene scores) | **LoopDrive** (looped planner, 21M parameters, public checkpoints at 8/10/12/15 encoder loops) and SimWAM (action steps) | single-shot scenes make "which scenes need more loops" a clean question; no simulator GPU | server01, one A6000 |
 | Driving, paired test | **ReactBench-AD (ReactNAV)**: the same scene with and without an inserted hazard | same | direct test of "the hazard scene should get more loops" | server01; needs navtest sensors |
@@ -58,7 +58,7 @@ Models that can serve as the policy (all public, ungated; details in the feasibi
 
 | Model | Size | Loops that can be changed at inference | Benchmarks with checkpoints |
 |---|---|---|---|
-| **LoopedWAM / LoopedWAM-E** | 0.58B; 2.3-2.8 GB per checkpoint; needs the Wan2.1 VAE and text encoder (11.9 GB) | action loops 1/2/4 and steps 2/5/10, both arguments of `infer_action` per call; the elastic checkpoint also contains the frozen fixed teacher, whose action expert can be run with fewer loops (the collapsing baseline) | LIBERO, RoboTwin 2.0, RoboCasa-GR1 |
+| **LoopedWAM / LoopedWAM-E** | 0.58B; 2.3-2.8 GB per checkpoint; needs the Wan2.1 VAE and text encoder (11.9 GB) | action loops 1/2/4 and steps 2/5/10, both arguments of `infer_action` per call. The fixed model for the fewer-loops test is the separate LoopedWAM checkpoint (the LoopedWAM-E file stores the student in place of the teacher's action expert) | LIBERO, RoboTwin 2.0, RoboCasa-GR1 |
 | Looped-WAM (USTC) | about 3B; RoboTwin policy 6.1 GB + backbone 10.2 GB | 1-4 loops, fixed or with the learned gate; gate-training code is public | RoboTwin only so far; LIBERO-Plus policy and gate checkpoints are listed but not uploaded |
 | Fast-WAM | 12.0 GB per checkpoint + 12.8 GB encoder and VAE | action steps; imagination on/off with the Optional-IDM LIBERO checkpoint; replan interval | LIBERO, RoboTwin |
 | FlowWAM | about 48 GB | 25 video + 50 action steps, replan every 25 actions | RoboTwin only |

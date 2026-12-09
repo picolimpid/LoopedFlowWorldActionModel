@@ -1,0 +1,13 @@
+{
+ "id": "2609.37647",
+ "title": "Evaluating and Benchmarking the System One Model Jev",
+ "venue": "arXiv preprint (v2, 29 Oct 2026)",
+ "peer_reviewed": false,
+ "threat": 1,
+ "threat_why": "Baseline evaluation of Jev as a decision model; no loops, no compute allocation for generators, no KV skipping or weight edits.",
+ "tldr": "Zero-shot benchmark of jev-1.13.0 on 37 text datasets plus 5 sequential tasks vs Qwen3.8-27B and Gemma-4-E4B on identical requests: well calibrated and cheap on single decisions, weak and overconfident as a step-by-step policy.",
+ "compute_decider": "None for loops; confidence-gated routing (external model top-option probability vs threshold), ~0.36 s per call.",
+ "key_numbers": "346,009 requests US$9.15, latency 0.36 s (Table 6); beats Qwen on 27/37 (Table 2); Choice ECE 0.028, Noul 0.052 (Sec 4.3); Banking77 79.7->96.3% at 50% coverage (Sec 4.3); ALFWorld 35.1% vs Qwen 54.5%, step ECE 0.247 (Table 9).",
+ "code_or_weights": "github.com/AppliedMachineLearning-Lab/jev-benchmarking; Zenodo 10.5281/zenodo.23039006; Jev weights not public",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/judges_routers/2609.37647.md"
+}

@@ -1,0 +1,11 @@
+{"id": "2611.25413",
+ "title": "WAMotor: Accelerating World Action Models via Speculative Inference under Dual Nonuniform Denoising Dynamics",
+ "venue": "arXiv preprint (v1, 19 Nov 2026)",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Training-free per-step L1 skipping via velocity reuse with an internal step-size-weighted residual test; overlaps Q1/Q2 as a strong internal-signal baseline but uses no external decider, no KV-level skipping across chunks, and no weight edits.",
+ "tldr": "Speculative flow sampler for WAMs: reuse an anchor velocity to draft Euler steps, verify in one batched call with threshold scaled by (h_k/h_mid)^2, skip drafting at the first step; 2.86x-4.28x speedup at equal success on LIBERO, RoboTwin 2.0, LIBERO-Plus.",
+ "compute_decider": "Internal signal: velocity residual weighted by squared step size, checked by the target model in a parallel batch; fixed K=1 warm-up step, eps=1e-2, window cap N.",
+ "key_numbers": "2.86x-4.28x end-to-end (Tables 1-3); 6.62x action denoising on Fast-WAM (Fig. 3); Fast-WAM LIBERO 387.54->92.57 ms, 97.10% success (Table 1); LIBERO-Plus Joint-WAM 66.43->67.30%, 665.66->212.54 ms (Table 3).",
+ "code_or_weights": "https://github.com/Overdue-Lin/WAMotor (code; weights not mentioned)",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/early_exit_kv/2611.25413.md"}

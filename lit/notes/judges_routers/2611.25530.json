@@ -1,0 +1,13 @@
+{
+ "id": "2611.25530",
+ "title": "Keystone: Judging Previews at Key Steps for Test-Time Search in Diffusion Models",
+ "venue": "arXiv preprint",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Already uses Jev as an external decider of compute at L1/L3 (finish, spawn seeds, prune) for text-to-image; does not decide loop counts per state, nor touch L2 KV caches, L4 weight-tied loops, weight edits, or robot/driving WAMs.",
+ "tldr": "Training-free judge: prompt compiled to typed questions answered by Jev on clean-image previews at key steps (8, 16 of 40); adaptive search and pruning beat best-of-N at under half the NFE on GenEval.",
+ "compute_decider": "External model (Jev 1.14 as released; Qwen3-VL-8B as open alternative) reading decoded x0 previews; threshold tau for adaptive finish vs K-1 more seeds; fixed pruning schedule 8->4 at step 8, ->2 at step 16; judge costs 0 generator NFE, a few calls (adaptive) or 14 calls (pruning) per image.",
+ "key_numbers": "Adaptive 0.80 GenEval at 73 NFE vs best-of-4 0.79 (Keystone)/0.76 (VQAScore) at 160 NFE (Tab. 2); pruning 0.82 at 144 NFE, one sample 0.68 at 40 (Tab. 2); step-8 position ordering 0.87 vs VQAScore 0.57 (Tab. 1); outcome changes 73% at step 1 vs 13% at step 7 (Fig. 4).",
+ "code_or_weights": "Not stated in main text; Jev docs https://docs.typesafe.ai/models (ref 13).",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/judges_routers/2611.25530.md"
+}

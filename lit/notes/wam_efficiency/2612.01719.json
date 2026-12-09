@@ -1,0 +1,81 @@
+{
+ "id": "2612.01719",
+ "title": "DyWAM: World Action Models with Imagination Dynamics for Efficient Robotic Manipulation",
+ "authors": "Haotian Zheng, Evan Zhang (equal contribution), Haoyuan Chen, Yue Su, Weidong Tang, Bin Xu, Pengfei Zhou, Zhenglin Wan, Wei Wang, Wangbo Zhao (corresponding); HKUST, NUS, UCAS, MMLab@HKU, InfRec, CUHK-Shenzhen",
+ "date": "2026-12-01 (v1)",
+ "venue": "arXiv preprint (unreviewed); no venue in the paper; arXiv API entry has no comment or journal_ref",
+ "peer_reviewed": false,
+ "read_extent": "Main text (Sections 1-5) in full; appendices A (real robot), B (redundancy analysis), D (allocation dynamics), E (rollouts), F (full results, latency), G (ablations, token budget, lambda), H (implementation, training, FLOPs, evaluation, lambda selection, baselines) and I (related-work table) in full; appendix C (theory) read for setup and proposition statements, proofs skimmed. Figures only via pdftotext.",
+ "tldr": "Four learned routers plus rank-16 LoRA make a pretrained WAM skip denoising steps (reuse previous flows when world-flow cosine exceeds a router-chosen threshold), skip the world branch (action branch reads cached world K/V), and skip world tokens/key blocks. The routers are a 1-hidden-layer MLP on a thumbnail, proprioception and instruction hash, trained by REINFORCE on action MSE to the demonstration plus lambda times FLOPs. They cut FLOPs per episode 3.2-11.1x on OpenWAM, Cosmos Policy and FastWAM-Joint, at -0.33 to -3.40 points of success.",
+ "loop_levels": "L1 only (10 flow-matching steps for OpenWAM/FastWAM-Joint, 5 EDM steps for Cosmos Policy; skips whole steps, the world branch at a step, and world tokens). L2 not touched (no cross-chunk cache; text K/V computed once per episode). L3 fixed (OpenWAM generates 32 actions, executes 10). L4 not touched.",
+ "compute_decider": "A learned MLP outside the backbone, run once per chunk before denoising, on a 234-d feature (RGB thumbnail, proprioception, hashed bag of instruction words), picks one of 48 allocations: tau in {.99,.98,.97,.95} with caps of 3/5/6/8 consecutive skips, world branch at every / every second / first computed step, attention ratio r in {1,.75,.5,.25}. Within the chunk, step skips are triggered by an internal signal (cosine of the last two world flows > tau). Per-layer FFN token routers act per token. Cost: 135,168 FLOPs, 1.5-2.7 ms per chunk. Training: score-function gradient on normalized action MSE to the expert plus lambda*FLOPs, epsilon=0.2 uniform exploration with inverse-probability grouped estimator; 128-1,024 updates, 0.2-5.0 GPU-h. Lambda selected on validation episodes as the cheapest within 3 points of base.",
+ "key_numbers": [
+  {
+   "claim": "Frozen OpenWAM, world branch at 10 / 5 / 1 of 10 steps: action MSE 0.01745 / 0.01666 / 0.01688 at 33.10 / 16.87 / 3.88 TF per chunk; world branch is 98% of a step",
+   "where": "Table S2, Appendix B.3"
+  },
+  {
+   "claim": "Frozen OpenWAM, training-free, with step skipping + world branch at first step + 75% of attention key blocks: 98.85% LIBERO (FLOPs not reported)",
+   "where": "Appendix B.4"
+  },
+  {
+   "claim": "OpenWAM LIBERO: base 99.25% / 512.4 TF per episode; DyWAM 98.85% / 46.1 (11.1x); official cache 99.25 / 204.0; TeaCache 99.00 / 154.6",
+   "where": "Table 1"
+  },
+  {
+   "claim": "OpenWAM RoboTwin 2.0: base 93.98 / 248.0; DyWAM 93.65 / 47.9 (5.2x); C3ache 77.59 / 122.4",
+   "where": "Table 1, Table S4"
+  },
+  {
+   "claim": "OpenWAM RoboCasa365: base 35.00 / 1690.6; DyWAM 31.60 / 171.1 (9.9x)",
+   "where": "Table 1"
+  },
+  {
+   "claim": "Cosmos Policy LIBERO 97.90 / 343.2 -> 96.65 / 107.2 (3.2x); RoboCasa 64.50 / 1012.1 -> 62.50 / 299.8 (3.4x)",
+   "where": "Table 1"
+  },
+  {
+   "claim": "FastWAM-Joint LIBERO 98.90 / 458.2 -> 98.00 / 41.9 (10.9x); Fast-WAM action-only uses 8.8 fewer TF per episode than DyWAM at 1.15 points lower success",
+   "where": "Table 1, Section 4.2"
+  },
+  {
+   "claim": "Median latency per chunk (A100, eager PyTorch, batch 1): OpenWAM LIBERO 788.1 -> 159.6 ms (4.9x); RoboTwin 810.1 -> 287.9; Cosmos LIBERO 433.9 -> 282.5 (1.5x, ~100 ms VAE bound); routers 1.5-2.7 ms",
+   "where": "Table 2, Table S7, Table S8"
+  },
+  {
+   "claim": "Ablation LIBERO OpenWAM: w/o LoRA 98.15 vs 98.85; w/o BDS 89.1 TF/ep vs 46.1; learned FFN router 97.45 vs random 90.65 vs fixed positions 95.20 vs layer skip 80.15 at 64% kept",
+   "where": "Table 3"
+  },
+  {
+   "claim": "At 55% of FFN tokens kept: learned router 96.5% vs random 55.0%; at 45%: 78.0 vs 1.5",
+   "where": "Table S11"
+  },
+  {
+   "claim": "lambda=30 raises chunks per episode 15.3 -> 50.9 and FLOPs per episode 45.1 -> 102.1; lambda=3 cheapest per episode",
+   "where": "Table S13, Section 4.3"
+  },
+  {
+   "claim": "RoboTwin: chunk cost 3.0-15.9 TF; 55% of episodes switch allocation at least once; 84% of consecutive chunks keep allocation; 1.1 switches per episode; first chunk 8.1 TF vs 5.8 later; nearly all LIBERO chunks shown cost 2.8-3.0 TF",
+   "where": "Appendix D.1, D.3, Figures 5, S8, S13"
+  },
+  {
+   "claim": "Real ALOHA pick task, 20 trials per method: base 45%, official cache 55%, DyWAM 65%; 33.4 -> 2.9 TF per chunk; 353 -> 175 ms median latency (RTX PRO 6000 Blackwell)",
+   "where": "Table S1, Appendix A"
+  },
+  {
+   "claim": "Test episodes: LIBERO 2,000 (one policy seed); RoboTwin 299 (50 tasks x 2 modes x 3); RoboCasa365 500; RoboCasa 600; one training run per setting",
+   "where": "Table S17, Table S5"
+  }
+ ],
+ "q1": "A learned per-chunk router on cheap state features (thumbnail, proprio, instruction hash) already chooses the L1 budget (step-skip threshold, world-branch passes, attention ratio). It is trained from the measured effect on the actions with exploration (action MSE to demonstrations, not task success). It costs about 2 ms, whereas a ~0.1 s Jev call would add ~60% to DyWAM's 159.6 ms chunk, so Jev only fits coarser decisions (per phase or episode) or L4 loops. Any Jev controller must beat this router and a best fixed allocation, which the paper omits. On LIBERO the router's choice is nearly constant, so per-state value can only show on RoboTwin-like benchmarks.",
+ "q2": "Done for denoising-step loops: step reuse gated by the cosine of consecutive world flows with a per-chunk learned threshold (cap on consecutive skips), and world K/V reused across steps without correction. The LoRA is trained on mismatched noise levels so the action branch tolerates stale K/V. The learned pooled 'coarse' attention term for skipped key blocks is a cousin of our mean-shift fill. Still open: skipping weight-tied loop passes (L4) and reuse across chunks or replans.",
+ "q3": "Not done: tolerance to skipping comes from gradient-trained rank-16 LoRA (128 updates, 0.2-5 GPU-h), merged at deployment. That LoRA adds only 0.7 points on LIBERO (98.15 -> 98.85), so a gradient-free rewrite has under one point of headroom there and must at least match this cheap LoRA baseline on a harder benchmark.",
+ "benchmark_notes": "LIBERO is saturated (base 99.25) and the router there is nearly static. RoboTwin 2.0 shows real allocation switching but only 6 episodes per task (needs server03). RoboCasa365 has a 35% base, the largest DyWAM loss (-3.4) and is MuJoCo, so it runs on server01. It is the most informative testbed among those used.",
+ "threat": 2,
+ "threat_why": "Overlaps Q1 and Q2 at L1. A learned, input-dependent router decides per chunk how many denoising steps and world-branch passes to run (Q1 with a trained MLP, not an external decision model like Jev), and skips steps or the world branch by reusing the previous flows or K/V (Q2 for denoising loops). It does not touch weight-tied L4 loops, replan interval or cross-chunk reuse, and it uses gradient LoRA rather than a gradient-free rewrite (Q3 untouched). It is not a 3 because it uses no external decision model and no gradient-free rewrite. It is a direct baseline for any per-state L1 compute controller we build.",
+ "lasting": "Computing the world branch once and reusing its K/V will likely become a default efficiency baseline. The value of learned per-state routing rests on saturated LIBERO and small per-task RoboTwin samples, and has not been separated from a cheap fixed schedule, which alone gives 8.5x fewer FLOPs per chunk.",
+ "caveats": "There is no best-fixed-allocation control, although a fixed first-step world branch gives 8.5x fewer FLOPs per chunk on frozen OpenWAM and a training-free fixed config reaches 98.85% on LIBERO. Lambda is chosen as the cheapest within 3 points of the base on validation, so 'comparable success' holds by construction. Success differences are mostly within noise: RoboTwin 280 vs 281 of 299, robot 13/20 vs 9/20. Single training run, single policy seed, no confidence intervals. FLOPs exclude the VAE and the encoders; latency only in eager PyTorch on an A100. The router objective is action MSE to demonstrations, not success. The Cosmos Policy rows of Table S15 were missing from the extracted text. Appendix C proofs were only skimmed. Code and weights are not stated.",
+ "code_url": "not stated",
+ "weights_url": "not stated",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2612.01719.md"
+}

@@ -1,0 +1,65 @@
+{
+ "id": "2611.27372",
+ "title": "ReActWAM: Action-Consistent Caching for Efficient World-Action Models",
+ "authors": "Zhaochen Guo, Yunke Wang, Siyu Xu, Zijian Wang, Chenghao Xia, Chengbin Du, Shinan Liu, Chang Xu (University of Sydney; Shinan Liu: University of Hong Kong)",
+ "date": "2026-11-20 (v1)",
+ "venue": "arXiv preprint (unreviewed); no venue in the paper, arXiv API shows no journal_ref (comment: '10 pages, 5 figures')",
+ "peer_reviewed": false,
+ "read_extent": "Full main text (Sec. 1-6, Tables 1-5, Figures 1-5), LLM usage statement, references skimmed. The arXiv text has no appendix; the separate supplementary material (thresholds, implementation details, videos) was not available and not read.",
+ "tldr": "Training-free cache for chunk-wise WAMs: a hand-set three-check gate (motion contraction, observation difference, and an action-intent check from one step-0 denoiser pass decoded to coarse actions) decides per chunk whether to skip the early denoising prefix by reusing the previous chunk's cached latent/residual, corrected with the step-0 velocity difference; plus DiT-Caching-style within-chunk velocity reuse driven by cosine similarity. 1.41x-5.44x per-chunk speedup on LingBot-VA, FastWAM, Cosmos Policy/OpenWAM (LIBERO-Long, RoboTwin 2.0) at success within about one point of native; most of the speed comes from within-chunk reuse, the gate adds 1-14% over DiT-Caching.",
+ "loop_levels": "L1 only (denoising steps): cross-chunk prefix skip and within-chunk velocity reuse. L3 just supplies the reference chunk (replan rate unchanged, Sec. 5.3). L2 (KV cache) and L4 (weight-tied loops) untouched.",
+ "compute_decider": "Fixed hand-designed rule on internal signals: G = G_motion (end-effector displacement ratio, Eq. 2) AND G_obs (normalized observation difference <= tau, Eq. 3) AND G_intent (no translation reversal / gripper disagreement between reference actions and a step-0 x0-decoded action proposal, Eqs. 4-6). Entry step = earliest cached candidate (Eq. 11). Within-chunk reuse count n_c set by cosine similarity of the last two computed velocities (Eqs. 9-10). Cost: one extra step-0 forward pass per chunk, reused for the correction. Constants (tau, eps, alpha, J, A_max; A_max=1 in ablation) hand-set; tuning procedure not stated.",
+ "key_numbers": [
+  {
+   "claim": "LIBERO-Long, LingBot-VA: Native 2083.38 ms/chunk SR 96.6; DiT-Caching 437.74 ms (4.759x) SR 96.0; WAMachine 712.35 ms (2.925x) SR 96.6; ReActWAM 383.00 ms (5.440x) SR 96.2 (500 episodes)",
+   "where": "Table 2, Sec. 5.1"
+  },
+  {
+   "claim": "LIBERO-Long, FastWAM: Native 73.78 ms SR 93.4; ReActWAM 52.23 ms (1.413x) SR 94.2; DiT-Caching 52.81 ms (1.397x) SR 94.2; WAMachine 45.12 ms (1.635x) SR 92.4",
+   "where": "Table 2"
+  },
+  {
+   "claim": "LIBERO-Long, Cosmos Policy: Native 1475.86 ms SR 97.0; ReActWAM 616.89 ms (2.392x) SR 97.4; DiT-Caching 669.75 ms (2.204x) SR 96.6",
+   "where": "Table 2"
+  },
+  {
+   "claim": "RoboTwin 2.0 (50 tasks x 20 Clean + 20 Randomized): LingBot-VA native 2424.65 ms SR 86.30 -> ReActWAM 496.34 ms (4.885x) SR 86.35, DiT-Caching 4.440x SR 85.60; FastWAM 85.04 -> 59.34 ms (1.433x) SR 83.45 -> 83.95; OpenWAM 1036.00 -> 409.64 ms (2.529x) SR 88.00 -> 88.55",
+   "where": "Table 1, Sec. 5.1"
+  },
+  {
+   "claim": "Against DiT-Caching, ReActWAM latency is 1.1-13.8% lower across six sim settings, SR difference 0 to +0.8 points (computed by me)",
+   "where": "Tables 1-2"
+  },
+  {
+   "claim": "Ablation LingBot-VA / LIBERO-Long (A_max=1): no gate 6.643x SR 89.2; w/o G_intent 5.633x SR 94.6; w/o G_obs SR 94.8; w/o G_motion 5.073x SR 96.2; w/o entry correction 5.710x SR 79.4; w/o within-chunk reuse (cross-chunk only) 2.927x SR 97.2",
+   "where": "Table 5, Sec. 5.4"
+  },
+  {
+   "claim": "Gate accepted 309 vs rejected 811 chunks (about 28% accepted) over 50 LIBERO-Long task-8 episodes; correction lowers entry-latent and final-action RMSE of accepted chunks",
+   "where": "Figure 5b"
+  },
+  {
+   "claim": "LIBERO four-suite average SR: LingBot-VA 97.65 -> 97.25; FastWAM 97.05 -> 96.80; Cosmos Policy 97.50 -> 98.50 (native -> ReActWAM)",
+   "where": "Table 3"
+  },
+  {
+   "claim": "Real Franka FR3, Cosmos3-Edge-Policy-DROID + LoRA, 20-step UniPC, 3 tasks x 20 trials: end-to-end time 244.8 -> 167.9 s (1.458x), SR 50.0 both; DiT-Caching 178.5 s SR 50.0; WAMachine 186.6 s SR 46.7",
+   "where": "Table 4, Sec. 5.3"
+  },
+  {
+   "claim": "All simulation timing on one RTX PRO 6000; timing over 500 LIBERO-Long episodes and 200 shared RoboTwin scenes",
+   "where": "Sec. 5.1"
+  }
+ ],
+ "q1": "No decision model; a binary hand rule per chunk plus a cosine-similarity reuse count. The step-0 x0-decoded action proposal is a near-free internal signal that any Jev-based controller must beat. FastWAM chunks take 52-85 ms here, below the project's ~0.1 s per Jev call, so an external decider only pays on slow backbones (0.4-2.4 s per chunk) or at replan cadence.",
+ "q2": "Does Q2 for denoising steps across replan cycles: decides per chunk whether the early denoising prefix repeats the previous chunk and skips it, with a closed-form correction of the reused latent/residual (step-0 velocity difference extrapolated to the entry noise level). Together with FGA-WAM, C3ache, WAMachine and DiT-Caching this niche is crowded; any L1 skip result must beat DiT-Caching plus this gate. Not done: skipping weight-tied loop passes (L4) or K/V reuse across loops. The ablation (SR 96.2 -> 79.4 without correction) parallels our Ouro finding that raw reuse is costly; Eq. 7 suggests a cheap fill for skipped loops (shift cached states by the difference measured at the first loop).",
+ "q3": "Nothing: no weight edits of any kind; the correction acts on cached activations/latents, not weights.",
+ "threat": 2,
+ "threat_why": "Overlaps Q2 in the denoising-step / cross-chunk sense: a training-free per-chunk decision to skip a repeated denoising prefix with a closed-form correction of reused state. But it is a fixed hand rule (not Jev or a learned/open decision model, so not Q1), it does not touch weight-tied loops (L4) or K/V reuse across loops, and does no weight rewrites (not Q3). The cross-call denoising-cache idea was already known to the project via FGA-WAM, C3ache and WAMachine.",
+ "lasting": "Most of the speedup comes from DiT-Caching's within-chunk velocity reuse; the action-consistent gate adds only 1-14% lower latency at success differences within binomial noise, on a saturated LIBERO-Long and a moderate RoboTwin 2.0. No comparison against simply running fewer native steps (CliffStop, 'Cache or Denoise Less?' suggest that is strong and cheap), so practice is unlikely to change much beyond the useful action-intent check and correction ablation.",
+ "benchmark_notes": "LIBERO-Long (native 93-97%, saturated), LIBERO Spatial/Object/Goal (Native vs ReActWAM only), RoboTwin 2.0 (native 83-88%, 2000 trials per method), real FR3 (3 tasks, 20 trials each). Simulation timed on an RTX PRO 6000, the same card as server03. No per-task or per-phase results.",
+ "caveats": "No seeds or confidence intervals; binomial SE about 0.8-0.9 points at n=500/2000, so success gains are within noise. Gate constants (tau, eps, alpha, J, n_c bound, A_max for main runs) and how they were tuned are not in the main text (separate supplementary, not read). Native denoising step counts of the simulation backbones not reported. Not stated whether FLOPs include the gate's step-0 pass. Fig. 3 stage labels garbled in the extracted text. Real-robot native success only 50% with 20 trials per task. Cosmos Policy LIBERO average rises 1.0 point under acceleration (Table 3), indicating the noise level. Code/weights not stated.",
+ "code_url": "not stated",
+ "weights_url": "not stated",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2611.27372.md"
+}

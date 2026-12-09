@@ -1,0 +1,13 @@
+{
+ "id": "2602.07845",
+ "title": "Recurrent-Depth VLA: Implicit Test-Time Compute Scaling of Vision-Language-Action Models via Latent Iterative Reasoning",
+ "venue": "arXiv preprint (v1, 8 Feb 2026)",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Does Q1-style adaptive loop count, but with an internal convergence rule (action-chunk MSE between iterations), not an external decider; couples depth to replan horizon. No KV-skip (Q2) or weight edits (Q3).",
+ "tldr": "Weight-tied recurrent action head on a 0.5B VLA, trained with random depth (mean 32, TBPTT last 8); stops when consecutive action chunks converge and shortens the executed horizon when convergence is slow.",
+ "compute_decider": "Internal signal: ||a_k - a_{k-1}||^2 < delta (Eq. 7); horizon Hshort if k* > tau (Eq. 8) or linear decay (Eq. 9). Cost of deciding not reported.",
+ "key_numbers": "LIBERO fixed: 8.4% @1, 84.1% @4, 92.6% @8, 93.0% @12 (Table II); binary adaptive tau=5e-4: 92.5% @ 7.93 mean iters (Table II); tau=1e-2: 72.1% @ 3.36 (Table II); CALVIN avg len 3.39 (Table III).",
+ "code_or_weights": "rd-vla.github.io (project page); release not stated in main text",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/looped_transformers/2602.07845.md"
+}

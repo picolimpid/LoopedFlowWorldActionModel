@@ -1,0 +1,13 @@
+{
+ "id": "2608.20430",
+ "title": "RISE: Adaptive Imagination for World Action Models",
+ "venue": "arXiv preprint (v1, 20 Aug 2026)",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Learned per-state Roll/Stop gate on L2 latent-rollout depth in a driving WAM, trained from all-depth planning-gain targets; covers the Q1 idea but the gate is internal, not an external System One, and touches neither KV-skip (Q2, only a latent-convergence baseline) nor weight edits (Q3).",
+ "tldr": "Plug-in Scheduler (Latent Evaluator predicting risk and future planning gain + Rollout Gate) decides per step whether to imagine one more latent step before a diffusion planner; plus CounterDrive counterfactual dataset. NAVSIM v1 91.5 PDMS, v2 90.8 EPDMS at 2.40 avg rollouts.",
+ "compute_decider": "Learned internal gate: x_h=G(pooled latents, risk profile, gain profile, h/H, cumulative and next-step cost, lambda); Roll if x_h>0 and h<H. BCE-trained on targets from enumerating all depths (roll if best cost-adjusted gain >0). L1 denoising fixed at 20 steps.",
+ "key_numbers": "NAVSIM v2 EPDMS 90.8, v1 PDMS 91.5 (Tab 2-3); Scheduler 2.40 rollouts/287.4 ms/90.8 vs Random Stop 2.03/264.1/89.5 vs Latent Margin 2.98/308.5/89.7 (Tab 5); Scheduler alone 88.9->90.4 (Tab 4); h*=0 group 89.9->88.4 at h=4, h*=4 group 88.5->91.1 (Sec 5.4.1); DAWN+Scheduler 89.1->90.3 PDMS (Tab 7)",
+ "code_or_weights": "https://github.com/COOWAI/RISE ; https://huggingface.co/datasets/COWARobot/CounterDrive",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2608.20430.md"
+}

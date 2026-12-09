@@ -1,0 +1,13 @@
+{
+ "id": "2605.06222",
+ "title": "When to Trust Imagination: Adaptive Action Execution for World Action Models",
+ "venue": "arXiv preprint",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "It is an external learned decider for L3 (replan timing) on Motus and RoboTwin, so it overlaps Q1 at L3. It does not touch L1/L4 loop counts, does not skip compute inside the WAM (Q2) and does no weight edits (Q3).",
+ "tldr": "FFDC is a light transformer verifier. It checks the new observation against the WAM's cached predicted video, actions and language tokens, and keeps executing the 64-action chunk while the score is at least 0.5, replanning otherwise.",
+ "compute_decider": "external learned verifier (binary classifier, tau=0.5) over the cached WAM tokens plus the new real observation; 0.015 s/check on an A100",
+ "key_numbers": "RoboTwin rand: SR 85.66->88.20, calls 5.47->1.69 vs Base-Motus; LC-64 87.40/1.68; latent cosine gate 85.44 (Tab1b). Real robot 75.00 vs LC-64 61.67 (Tab2). AUROC 0.786; w/o pred video hard SR 76.4->71.6 (Sec4.3)",
+ "code_or_weights": "not stated in main text",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2605.06222.md"
+}

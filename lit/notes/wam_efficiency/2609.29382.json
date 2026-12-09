@@ -1,0 +1,13 @@
+{
+ "id": "2609.29382",
+ "title": "Decoupled Early Exits for Task-Dependent Compute Allocation in Flow-Matching VLAs",
+ "venue": "arXiv preprint (v2, 29 Sep 2026)",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Overlaps Q2: synthesises skipped-layer K/V from the exit output via each layer's own K/V projections with -1.8..+1.8 SR change. Q1 only as motivation (per-task oracle headroom, fixed hand-picked budgets, no decider). Q3 untouched (gradient-trained exits). Not looped/weight-tied.",
+ "tldr": "Frozen SmolVLA/pi0.5 get distilled one-block exit transformers at fixed VLM depth V and action-expert depth A, plus fewer denoising steps D; skipped prefix K/V are synthesised by projection. A fixed (V,A,D) per benchmark cuts latency 79.2% and FLOPs 31.8% with +5.6% SR; a per-task oracle would gain far more, left as future work.",
+ "compute_decider": "fixed per model/benchmark, hand-picked from single-axis Pareto sweeps; no gate or external model; zero deciding cost",
+ "key_numbers": "-79.2% latency, -31.8% FLOPs, +5.6% SR (Table II); oracle per-task axis 60.7->79.5% SmolVLA, 64.9->75.9% pi0.5; full best on 11/50, 22/50 tasks (Sec IV-C); KV synthesis dSR -1.8..+1.8, up to 54.6% FLOPs saved pi0.5 (Table III); ET vs truncation up to +86 SR (Fig 5)",
+ "code_or_weights": "https://github.com/esgi-research-group/ee-vla",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2609.29382.md"
+}

@@ -1,0 +1,61 @@
+{
+ "id": "2611.14257",
+ "title": "Elastic-WAM: Adaptive Spatiotemporal Imagination for Efficient Robot Control",
+ "authors": "Haitian Li, Tianfu Li (equal contribution), Xuxi Zhao, Zizheng Liu, Yangcheng Yu, Yiwen Hou, Zeyu Xiao, Mutian Xu, Ziqian Yang, Haonan Chen, Lin Shao (corresponding); National University of Singapore, RoboScience, and others",
+ "date": "2026-11-10 (v1)",
+ "venue": "arXiv preprint (unreviewed); no venue in the paper; arXiv API has no journal_ref (comment: '14 pages. Project page: https://lihaitian.com/Elastic-WAM/')",
+ "peer_reviewed": false,
+ "read_extent": "Full main text (Sec. 1-5, Tables 1-7) and Appendices A-C (implementation, benchmarks, H800 latency, real-world protocol) from the local pdftotext file. References skimmed. Figures were available only as captions, so the per-task values of the Fig. 1(a) pilot study could not be read.",
+ "tldr": "Elastic-WAM trains a small 'refinement demand field' on top of a frozen FastWAM-Joint (Joint-WAM). The base model jointly denoises 196 future-video tokens and an action chunk. The field decides when to stop refining the imagined video, how large the next noise step is (Δσ from 0.05 to at most 0.20), and which 96 of the 196 video tokens to recompute; the rest reuse cached hidden states and K/V. Its labels come from counterfactual continuations scored by action error against demonstrations. Results: LIBERO-Plus 73.7 vs 66.3 for Joint-WAM, LIBERO-Pro 54.1 vs 52.8, RoboCasa-GR1 57.4 at 388 ms vs 55.0 at 573 ms on an H800. No seeds are given, and no step or NFE counts.",
+ "loop_levels": "L1 only: the video denoising steps within one inference call, plus token-level K/V reuse across those steps. Action denoising continues on the cached video after commit. L3 (the replan interval) is not reported, and L4 is not touched.",
+ "compute_decider": "A learned internal gate (the refinement field: a temporal Beta branch and spatial group scores) reads the frozen WAM's recurrent state after each step. Video refinement stops when the cumulative commit probability reaches 0.5 (Eq. 7) or when an unspecified safety condition fires. The field also sets the step size and picks tokens under a hand-set budget K0 = 96. Its size, per-decision cost and training cost are not reported. The base step count and the average number of steps actually taken are not reported either.",
+ "key_numbers": [
+  {
+   "claim": "Pilot study: the step count with the best success varies from 1 to 4 across 10 LIBERO-Plus tasks, and between states within a task",
+   "where": "Sec. 1, Fig. 1(a)"
+  },
+  {
+   "claim": "RoboCasa-GR1: Elastic-WAM 57.4% at 388.2 ms; Joint-WAM 55.0% at 572.6 ms (-32.2%); Fast-WAM 54.9% at 331.1 ms; measured on an H800",
+   "where": "Table 4, App. A.3"
+  },
+  {
+   "claim": "LIBERO-Plus overall: Elastic-WAM 73.7, Joint-WAM 66.3, LingBot-VA 69.5, Fast-WAM 49.1",
+   "where": "Table 3"
+  },
+  {
+   "claim": "LIBERO-Pro average: Elastic-WAM 54.1, Joint-WAM 52.8, pi0.5 53.4; Position category 8.4 vs 6.3",
+   "where": "Table 2"
+  },
+  {
+   "claim": "LIBERO average: Elastic-WAM 98.8, Joint-WAM 98.5, LingBot-VA 98.5; 50 rollouts per task (2,000 episodes)",
+   "where": "Table 1, App. A.2"
+  },
+  {
+   "claim": "Temporal ablation on LIBERO-Plus: WHERE-only 71.71, adaptive commit with fixed step 72.31, fully adaptive 73.71",
+   "where": "Table 6(a)"
+  },
+  {
+   "claim": "Token budget on LIBERO-Plus: K = 49/96/147/196 gives 72.84/73.71/71.71/70.92; refreshing all tokens is worst",
+   "where": "Table 6(b)"
+  },
+  {
+   "claim": "RoboCasa-GR1 spatial ablation: learned WHERE 57.42, random WHERE 53.83, all-active K = 128 55.17, FirstKV (reuse the first video KV) 54.50",
+   "where": "Table 5"
+  },
+  {
+   "claim": "Real-world tea task, 20 trials per condition: full-task success 50/50/30 (Nominal/Lighting/Object OOD) vs Joint-WAM 30/30/30 and Fast-WAM 0/0/0",
+   "where": "Table 7, App. C.2"
+  }
+ ],
+ "q1": "A learned per-state decision on how many denoising steps a WAM's imagined video gets already exists: this paper, and SANTS (2605.27947), which it cites. The labels measure counterfactual effects on action error, not on task success. A Jev or open-decider version must beat this field and the 'fixed schedule + learned WHERE' control (71.71). Temporal adaptivity adds only 1.4-2.0 points (Table 6a, no seeds). The paper never shows which states get more steps, nor the average step count, and has no tuned fixed-schedule baseline of the CliffStop kind. So the per-state value of adaptivity, success-based labels, and an external zero-shot decider are all still open.",
+ "q2": "Token-level reuse of cached hidden states and K/V across denoising steps within one call, with a learned choice of 96 of 196 tokens, is done here. Learned beats random (57.42 vs 53.83) and FirstKV (54.50) on RoboCasa-GR1. A reuse budget that adapts per state is open, since K0 is fixed by hand. Refreshing all tokens scores worst (70.92 on LIBERO-Plus), so sparse refresh may partly act as a regularizer, and a fair Q2 test must control for that. Random token choice and FirstKV are required baselines for us.",
+ "q3": "No overlap. The WAM stays frozen and only the small field is trained with gradients. There are no weight rewrites and no attempt to make the model tolerate fewer steps.",
+ "benchmark_notes": "LIBERO is saturated (98.5-98.8). LIBERO-Plus has a 7-point spread between WAMs and per-category variation (Camera, Noise, Background), so it is a good heterogeneous test. LIBERO-Pro Position and Task are near floor for every method (0-25). RoboCasa-GR1 is mid-range (37-57). All are MuJoCo and run on server01 with OSMesa. There is no RoboTwin.",
+ "threat": 2,
+ "threat_why": "It overlaps part of Q1 and part of Q2. Q1: a learned internal gate already decides per state when to stop video denoising (L1) and how large each step is. Q2: it already reuses cached K/V for unselected video tokens across denoising steps. It does not use an external decision model (Jev or an open clone), does not adapt the replan interval or weight-tied loops, and does no gradient-free weight rewrites. Its evidence that adapting per state matters is weak (+1.4-2.0 points, no seeds).",
+ "lasting": "Probably modest. The gains are 2-7 points from one backbone with unknown n. The ablations do not decompose cleanly: a fixed schedule with sparse refresh (71.71) and adaptive timing with full refresh (70.92) each reach most of the +7.4 over Joint-WAM, which suggests a protocol mismatch with the baseline. Fast-WAM without video is still faster (331 ms). The observation that step needs vary by state is the part likely to last.",
+ "caveats": "No seeds, confidence intervals or episode counts for LIBERO-Plus, LIBERO-Pro and RoboCasa. It is unstated whether the Joint-WAM baseline numbers were re-run or copied. No NFE count or average number of steps per call. Latency is reported only on RoboCasa-GR1 and only as an aggregate, without the decision overhead. The base model's fixed step count is not given. 'WHERE-only', the 'safety condition' and 'All-active K = 128' (with 196 tokens) are not defined. There is no limitations section. Real-world differences rest on 20 trials per condition.",
+ "code_url": "not stated (project page https://lihaitian.com/Elastic-WAM only)",
+ "weights_url": "not stated",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2611.14257.md"
+}

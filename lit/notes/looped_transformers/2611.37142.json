@@ -1,0 +1,13 @@
+{
+ "id": "2611.37142",
+ "title": "Towards One-Loop Inference for Looped Language Models",
+ "venue": "arXiv preprint",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Ridge-initialized affine late-state predictor on frozen looped LMs plus one native final loop overlaps Q3 (and loosely Q2); no external or learned decider (Q1 open), not KV-cache based, tuned by gradient.",
+ "tldr": "First native loop + affine/ridge predictor of penultimate state + final native loop recovers 3-loop accuracy within 2.78 pp at 1.34-1.50x speed on four frozen looped LMs.",
+ "compute_decider": "Fixed per checkpoint/task; margin bound (Eq. 4) is a sufficient condition, not a runtime gate; route selection left to future work.",
+ "key_numbers": "9/12 settings beat 2 native loops, within 2.78 pp of 3 (Sec 4.1); GSM8K +4.86-16.67 pp over 3 loops (Table 1); 1.34-1.50x speedup, KV cache off (Fig 3a); predictor <=2.10 ms; last-write restore +11.1-45.1 pp (Table 10); GPT-BERT 5.22x over 12 loops (Sec 4.3).",
+ "code_or_weights": "Text says code is in a GitHub repository; no URL given.",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/looped_transformers/2611.37142.md"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "2611.30188",
+  "title": "Calibrating World Action Models: From Adaptive System 2 Takeover to Self-Evolution",
+  "authors": "Wenhao Li, Yu Han, Xiu Su, Dehao Wu, Keke Huang, Shan You, Fei Wang, Chang Xu (University of Sydney; UC San Diego; Central South University; ACE Robotics)",
+  "date": "2026-11-23 (arXiv v1, the version read)",
+  "venue": "arXiv preprint (unreviewed). The paper names no venue. The arXiv API entry (checked 2026-12-09) has no comment and no journal_ref.",
+  "peer_reviewed": false,
+  "read_extent": "Read the whole 1113-line pdftotext file of arXiv v1:\n- main text: Sec. 1-5, Tables 1-6, and the captions and extracted text of Figs. 1-5 (the plot images were not seen);\n- Supplement S1 (proofs of calibration, routing decomposition and the competence shrinkage law), skimmed for assumptions;\n- Supplement S2 (backbones, strata, judge architecture and training, metric definitions, baseline instantiations, runtime breakdown, seed isolation, consolidation and hardware), read in full.\n\nI skimmed the references. The paper has no Limitations section. I queried the arXiv API once for the venue.",
+  "tldr": "JiL (Judgment-in-the-Loop) gives a frozen WAM a calibrated per-chunk estimate of its own success probability, and uses it to decide when to spend extra compute.\n\n- **The judge:** one learnable judgment token runs in the final (10th) Euler step of the action expert. It reads cached visual K/V and the final-step action tokens through a one-way mask. Rank-16 LoRA is active only at the token's position, so actions stay bit-identical, and an MLP outputs q.\n- **Training:** binary rollout outcomes only, with 2-fold cross-fitted TD(λ=0.8).\n- **Cost and calibration:** 1.6 ms per chunk on an A800 and 13M trainable parameters. ECE is 3.1%, against 16.4-27.5% for SAFE, FAVOR, Spotter and Sentinel (Fast-WAM on RoboTwin 2.0).\n- **Use 1:** when q < τ, a GPT-6-Astra agent takes over until q ≥ τ+0.05. At a 30% chunk budget, Fast-WAM failures on RoboTwin fall 57.6%, against 16.3% for random calls.\n- **Use 2:** successful takeovers, the WAM's own successes and replayed demos (1:1:2) fine-tune a separate repaired action expert. The frozen judge then routes each chunk between the base and repaired experts, with no agent at test time: Fast-WAM RoboTwin goes 39.8 -> 63.4.\n\nIt does not change denoising steps, loop counts, the replan interval or K/V reuse, and has no gradient-free edit.",
+  "loop_levels": "No L1-L4 loop count is changed:\n- Fast-WAM keeps N=10 Euler steps (sigma-shift 5), H=32, with 24 actions executed before replanning (S2).\n- LingBot-VA keeps its autoregressive KV-cached generation.\n- There is no weight-tied looping.\n\nThe adaptive quantity is per-chunk routing of extra compute:\n- a GPT-6-Astra agent segment (System 1 & 2); or\n- a second 10-step pass by a repaired action expert (standalone mode): 108 ms, on about 18% of chunks, reusing cached visual K/V (S2.2).\n\nThe judge token itself runs inside the existing final denoising step and reuses cached visual K/V.",
+  "compute_decider": "An internal learned probe (the judgment token plus a 2-layer MLP, 13M parameters) outputs a calibrated P(episode success | o_k, a_k) for the sampled chunk.\n- **Rule:** threshold τ with hysteresis τ_back = τ+0.05.\n- **Threshold setting:** calibrated on a held-out split D_cal to hit a chunk-level budget (e.g. 30% agent calls), or as the gate threshold between base and repaired expert.\n- **Labels:** binary rollout success, via 2-fold cross-fitted TD(λ=0.8), with 1 Monte-Carlo warm-up epoch then 3 TD epochs per fold.\n- **Cost:** 1.6 ms per chunk on an NVIDIA A800, against about 220 ms chunk inference.\n\nNo external decision model is used for routing. External LLMs are only the System 2 actor, or appear in baselines (the Spotter screener is a local Qwen3.8-27B).",
+  "key_numbers": [
+    {
+      "claim": "Judgment token: PairAcc 86.7%, trigger precision 89.9%, failure miss 13.8%, ECE 3.1%, 1.6 ms/chunk. SAFE: 74.3 / 86.2 / 33.6 / 16.4% / 2.1 ms. FAVOR: 71.8 / 19.2% ECE / 96.5 ms. Spotter: 69.5 / 24.8% / 168.4 ms. Sentinel: 65.4 / 27.5% / 412 ms. Fast-WAM, RoboTwin 2.0; 1,000 same-state pairs; 5,000 rollouts.",
+      "where": "Table 4"
+    },
+    {
+      "claim": "Judge ablations: without token-gated LoRA, PairAcc 58.3, ECE 14.2%, 1.0 ms. Naive TD (no cross-fit) 81.9 / 8.7%. Monte-Carlo λ=1: 72.4 / 6.8%.",
+      "where": "Table 4"
+    },
+    {
+      "claim": "At a 30% agent chunk budget, the judgment token cuts Fast-WAM failures on RoboTwin 2.0 by 57.6% (+34.7 pp), against 16.3% for random Bernoulli calls. Budgets swept over 10-50%.",
+      "where": "Fig. 4, Sec. 4.3, Abstract"
+    },
+    {
+      "claim": "Fast-WAM RoboTwin 2.0, All: base 39.8; JiL at 30% 74.5; best 30% baseline CALL-Astra 65.1; 100% Astra 88.4; JiL Standalone 63.4. Hard: 3.1 -> 60.2 (30%) and 42.4 (standalone). Mastered: 90.8 -> 93.6 and 90.4.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "Fast-WAM LIBERO-Plus All 51.5 -> 81.4 (30%) / 71.6 (standalone). LingBot-VA RoboTwin 57.7 -> 84.1 / 75.5. LingBot-VA LIBERO-Plus 69.5 -> 88.3 / 82.6.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "Kairos on RoboTwin 2.0, All: 77.3 -> 89.8 (30%) and 83.5 (standalone). Hard: 17.7 -> 77.1 / 51.9.",
+      "where": "Table 3"
+    },
+    {
+      "claim": "Strata: Fast-WAM RoboTwin Hard 54/100 conditions at 3.1%, Mid 10/100 at 54.6%, Mastered 36/100 at 90.8%. Clean-only Fast-WAM: 77.76% Clean, 1.92% Random.",
+      "where": "Supplement S2"
+    },
+    {
+      "claim": "Repaired-expert routing vs Base WAM: always-on +42.7 Hard / -24.6 Mastered / +14.4 All. Episode-level static gate +18.0 All. Chunk-level dynamic gate +39.3 Hard / -0.4 Mastered / +23.6 All. Fast-WAM, RoboTwin, 1 round.",
+      "where": "Fig. 5a, Sec. 4.4"
+    },
+    {
+      "claim": "Replacing confidence-triggered takeovers with an equal number of untargeted full-Astra chunks: Hard 27.8 vs 42.4, All 54.3 vs 63.4.",
+      "where": "Table 6"
+    },
+    {
+      "claim": "Episode time on Fast-WAM RoboTwin: base 16.8 s, JiL Standalone 17.3 s, JiL 1&2 31.4 s, Galbot-Astra 33.8 s, Spotter 43.2 s, full Astra 94.6 s. Base chunk inference about 220 ms. Repaired-expert resample 108 ms on about 18% of chunks. Extra VRAM 1.7-2.0 GB.",
+      "where": "Table 5, Supplement S2.2, Sec. 3.5"
+    },
+    {
+      "claim": "Real robot, Fast-WAM: 44.0 -> 82.0 (30%) and 68.7 (standalone). LingBot-VA: 50.7 -> 86.0 and 73.3. 3 tasks, 50 trials each.",
+      "where": "Table 2"
+    },
+    {
+      "claim": "Self-evolution rounds 0-3, standalone, Fast-WAM RoboTwin: 39.8 -> 63.4 -> 65.7 -> 66.6.",
+      "where": "Fig. 5b, Sec. 4.4"
+    },
+    {
+      "claim": "Evaluation size: 100 episodes per condition in simulation, 50 trials per physical task. Consolidation uses 50 rollouts per task per round. No confidence intervals or seed variation reported for the success tables.",
+      "where": "Sec. 4.1, Supplement S2.2"
+    }
+  ],
+  "q1": "Closest prior art for a fast System-1 signal that decides per chunk whether to spend extra compute inside a WAM:\n- the signal is calibrated (ECE 3.1%) and internal, costs 1.6 ms, and is trained only on binary outcomes;\n- it beats random calls at matched budgets.\n\nBut the extra compute is an external agent or a second repaired expert, not more loops, denoising steps or replans, and the decider is an internal probe, not Jev or an open decision model.\n\nControls it forces on us:\n- an internal probe on final-step action-expert states (this token, or SAFE at 2.1 ms) as the cheap baseline any Jev-based loop controller (~0.1 s, external) must beat;\n- random routing at a matched rate;\n- budget curves with thresholds calibrated on a held-out split;\n- results reported per Hard/Mastered stratum.\n\nLeft open:\n- whether P(success) predicts the gain from extra loops. Hard states at about 3% base success may be hopeless, which is the causal-gain argument of SGE and KIWI.\n- whether an external decision model adds anything over an internal probe.\n\nCross-fitted TD(λ) is a cheap, reusable recipe for gate labels from binary outcomes.",
+  "q2": "Not addressed. The only reuse is engineering: the judge token and the repaired-expert resample reuse the cached visual K/V of the current observation. No step or loop is skipped and no cross-call cache is used.",
+  "q3": "No gradient-free weight rewrite. The repaired expert is fine-tuned for 3,000 AdamW steps, and the judge is trained with LoRA.\n\nRelevant cautions:\n- **Competence shrinkage law (Eq. 11):** expected change (1-α)(c-p).\n- **Fig. 5a:** an always-on repaired expert gains +42.7 on Hard but loses 24.6 on Mastered.\n\nBoth predict that any always-on edit making a WAM tolerate fewer loops could erode mastered states. Our edits should be evaluated per stratum and possibly gated by a calibrated confidence.",
+  "threat": 2,
+  "threat_why": "It overlaps the Q1 mechanism: a cheap, calibrated, per-chunk System-1 success probability gates extra computation in a WAM under a matched budget, and beats random and monitor baselines.\n\nIt does not do Q1 itself:\n- the probability never sets the number of loops, denoising steps, the replan interval or K/V reuse;\n- the decider is an internal trained token, not an external decision model like Jev.\n\nQ2 and Q3 are not touched.",
+  "lasting": "The calibrated-probe recipe (cross-fitted TD on binary outcomes, read-only token) is cheap and likely to be reused as a baseline.\n- The headline success gains rest on RoboTwin clean-only training, where Random conditions are near zero (1.92%), and on a closed GPT-6-Astra agent.\n- A simpler probe such as SAFE explains part, but not all, of the ranking quality.",
+  "benchmark_notes": "The difficulty stratification is what our project needs:\n- RoboTwin 2.0 with clean-only training, mean over 100 Clean+Random conditions;\n- LIBERO-Plus over 28 suite-perturbation conditions;\n- each split into Hard (<40% base), Mid and Mastered (>=75% base).\n\nNote that clean-only Fast-WAM scores only 39.8 on RoboTwin (77.76 Clean / 1.92 Random), unlike the 91.9 / 91.8 in the Fast-WAM paper. Hard conditions are therefore mostly near-zero states.\n\nOn our hardware, LIBERO-Plus (MuJoCo) can run on server01 under OSMesa, and RoboTwin (SAPIEN) needs server03.",
+  "caveats": "- No code or weights are stated.\n- The sizes of the judge-training and calibration rollout sets are not reported.\n- There are no confidence intervals or seed variation for the success tables (100 episodes per condition, 50 real trials per task).\n- Calibration and judge metrics were measured only for Fast-WAM on RoboTwin 2.0.\n- All two-system baselines were reimplemented by the authors around the same Astra agent and budget.\n- The budget counts chunks, not wall-clock time or cost.\n- Two authors (Fei Wang, Shan You, ACE Robotics) are also listed on the Kairos report [19], the third backbone.\n- The calibration proof assumes the process is Markov in (o_k, a_k).\n- The paper has no Limitations section.\n- The plot values of Figs. 4-5 were read only where the text states them.",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2611.30188.md",
+  "code_url": "not stated",
+  "weights_url": "not stated"
+}

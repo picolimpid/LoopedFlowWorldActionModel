@@ -1,0 +1,13 @@
+{
+ "id": "2612.02451",
+ "title": "Let the Loop Decide: Training-Free Loop-Guided Caching for Looped Diffusion Transformers",
+ "venue": "arXiv preprint",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Uses the loop update (h_N-h_0) of a looped DiT as an internal per-image signal to decide when step caching starts. This overlaps Q1/Q2 on per-sample adaptive compute, but it keeps every loop pass, uses no external decider, and covers images only.",
+ "tldr": "Training-free step cache for Looped-DiT: each image's warm-up ends when the change in the loop update settles, then skipped steps reuse the velocity with a drift correction at refresh. At 3.5x and 4.8x it stays closest to the full model.",
+ "compute_decider": "Internal signal with a fixed threshold: r_t (change of h_N-h_0, normalized by steps 2-5) < kappa*tau, w in [6,20], plus EasyCache's accumulated-change refresh rule. No extra forward passes.",
+ "key_numbers": "Commitment step 6-20 over 1,122 images (Sec 3.3); 3.52x: LPIPS 0.052 vs FORA 0.070, avg 69.32 vs full 69.71 (Table 1); 4.84x: LPIPS 0.094 vs EasyCache 0.112 (Table 1); warm-up signal vs fixed: loop -3.1% LPIPS, output -0.2%, shuffled +1.3% (Table 2b)",
+ "code_or_weights": "https://wrecklong.github.io/LoopCache/ (project page; code release not stated)",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/early_exit_kv/2612.02451.md"
+}

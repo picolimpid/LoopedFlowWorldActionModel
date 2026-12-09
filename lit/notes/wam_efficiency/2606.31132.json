@@ -1,0 +1,11 @@
+{"id": "2606.31132",
+ "title": "ELASTIC: Efficiently Learning to Adaptively Scale Test-Time Compute for Generative Control Policies",
+ "venue": "arXiv preprint",
+ "peer_reviewed": false,
+ "threat": 3,
+ "threat_why": "Already does Q1 at L1: an external RL meta-policy (SAC) decides denoising strides and sample pruning for each state on a frozen diffusion/flow policy. It does nothing at L2-L4 and does not address Q2 or Q3.",
+ "tldr": "A SAC meta-policy chooses, at every denoising step, a stride for each of N parallel samples (stride 0 prunes the sample). The reward is a learned task Q minus sequential and parallel costs. Results come from Diffusion Policy on 6 simulated tasks and pi0.5 on LIBERO-10 and a real Franka.",
+ "compute_decider": "External learned meta-policy (centralized set-attention actor, FiLM-conditioned on the base policy's observation embedding). It reads the noisy samples, their denoising times, masks and the observation, and decides at every denoising iteration. Its cost is folded into the measured latency and not reported separately.",
+ "key_numbers": "Real Franka pi0.5: base 45% success; matches BoN-10 with 34% less latency (Sec. 5.3, Fig. 5). LIBERO-10: 6% less latency than the base 10-step VLA; BoN/Sequential +37-40% latency (Sec. 5.3). DP: beats Fixed/Sequential on 6 tasks x 3 cost settings, 200 trials (Fig. 2). Fixed (2 steps, 10 samples) also matches BoN on hardware (Sec. 5.3).",
+ "code_or_weights": "not stated in main text",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2606.31132.md"}

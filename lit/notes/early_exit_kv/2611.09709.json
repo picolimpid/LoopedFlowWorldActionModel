@@ -1,0 +1,13 @@
+{
+ "id": "2611.09709",
+ "title": "RidgeFill: Training-Free Late-Layer Cache Fill for Faster Prefill",
+ "venue": "arXiv preprint",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Closed-form ridge maps replace late-layer compute for prompt tokens' K/V (Q2/Q3 analogue in LLM prefill), but no loops, no external decider, no world models or robotics.",
+ "tldr": "Lower layers run exactly to a split; a closed-form per-layer ridge map predicts each late layer's input from the split state so the layer writes K/V without full compute; exact tail and attention-selected rows protect quality. 1.25-1.31x TTFT on Qwen3.8-27B, within 0.01-0.024 nats of trained SwiftKV.",
+ "compute_decider": "Fixed split S and tail T; exact rows chosen by internal attention from last 64/256 prompt tokens or a rare-token-class rule; no learned gate, no external model.",
+ "key_numbers": "TTFT 1.25-1.31x at 16K-120K (Table 8); RULER -1.19/-1.42 (Table 9); LongBench v2 -1.39 (Table 11); SwiftKV released - RidgeFill +0.010 nats, SwiftKV maps+tail beat ridge by 0.024 (Table 20); Llama exact-key splice removes 97% of loss (Table 23).",
+ "code_or_weights": "https://github.com/Approximate-Science/llama.cpp-ridgefill ; https://github.com/Approximate-Science/ridgefill-data ; HF org TheCacheIsALie",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/early_exit_kv/2611.09709.md"
+}

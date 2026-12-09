@@ -1,0 +1,11 @@
+{"id": "2608.06008",
+ "title": "Adaptive-WAM: Quality-Guided Early-Exit Planning from Intermediate Video-Diffusion Features",
+ "venue": "arXiv preprint (v2, 30 Oct 2026)",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Does a learned quality-gated depth exit on Wan2.2-5B for NAVSIM driving, which is a version of Q1. But the gate is an internal post-hoc verifier (DINOv2-Small scoring each decoded trajectory), not an external System One model that predicts the budget before computing. The exits are over DiT depth, not weight-tied loops or flow steps. Q2 and Q3 are not addressed.",
+ "tldr": "One conditional Wan2.2-5B forward at a fixed noise index, with no video generation at deployment. Trajectory heads on 6 DiT blocks; a DINOv2-Small scorer stops at the first exit whose best-so-far predicted PDMS passes eta. Mid depth (B15) beats full depth, and the adaptive gate adds +0.17 PDMS and saves 10% latency over fixed B15.",
+ "compute_decider": "Learned verifier (DINOv2-Small on image + trajectory, predicting the 6 NAVSIM sub-scores) compared with a validation-tuned threshold eta. It is checked after each attempted exit and costs one 5-step trajectory head plus the scorer per exit.",
+ "key_numbers": "Video-noise index changes PDMS by <=0.15 (Sec 3). Fixed exits: B15 90.62 vs B30 85.82 (Table 1). Adaptive eta=90: 90.79 PDMS at 170 ms vs 190 ms (B15) and 320 ms (full), 94.1% exit by B15; eta=80: 90.64 at 143 ms (Table 5). 89.9 EPDMS on NAVSIM v2 (Table 3). Fixed-B22 with 64 proposals: 92.6 PDMS (Table 2).",
+ "code_or_weights": "Code will be released (no URL in the text)",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2608.06008.md"}

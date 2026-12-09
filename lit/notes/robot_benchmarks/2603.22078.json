@@ -1,0 +1,13 @@
+{
+ "id": "2603.22078",
+ "title": "Do World Action Models Generalize Better than VLAs? A Robustness Study",
+ "venue": "arXiv preprint (v5, 30 Jul 2026)",
+ "peer_reviewed": false,
+ "threat": 1,
+ "threat_why": "Evaluation study with fixed, author-set denoising steps; no adaptive compute, KV-skip or weight edits. Provides benchmark and latency baseline only.",
+ "tldr": "Builds RoboTwin 2.0-Plus (7 perturbation axes) and compares VLAs, hybrids and WAMs on it and LIBERO-Plus; WAMs robust to light/noise/layout but weak on camera and robot initial state; WAMs at least 4.8x slower than pi0.5 per chunk, with denoising-step count the main latency driver.",
+ "compute_decider": "Fixed denoising-step counts per model (L1), chosen by model authors (e.g. LingBot-VA 3+5 real world vs 25+50 RoboTwin); no adaptive decider.",
+ "key_numbers": "RoboTwin2.0-Plus total: LingBot-VA 92.1->74.2, Fast-WAM 91.2->72.7, pi0.5 78.4->58.6 (Tab 3); camera 28.9/30.4, robot 36.2/53.2 (Tab 3); Fast-WAM LIBERO-Plus clean-only 97.6->51.5 (Tab 4); latency pi0.5 63 ms, LingBot-VA 480 ms (3+5) vs 5230 ms (25+50, 83.0x), Fast-WAM 190 ms (reported by its authors) (Tab 5).",
+ "code_or_weights": "https://robot-robustness.github.io/RoboTwin2.0-Plus/ (evaluation code)",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/robot_benchmarks/2603.22078.md"
+}

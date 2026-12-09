@@ -1,0 +1,13 @@
+{
+ "id": "2610.41825",
+ "title": "Where KV-Cache Error Lives in Looped Language Models: A Diagnostic Study of Ouro and Huginn",
+ "venue": "arXiv preprint (cs.DC, v1 30 Oct 2026)",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Overlaps Q2: maps which per-loop K/V planes carry the error that affects the output (keys of early loops, confident rows). Its fixed R gives no skip or controller, and the benchmarks are LLM math only.",
+ "tldr": "Preregistered diagnostic of per-loop KV quantization error in Ouro-1.4B and Huginn-0125. Values hold 94% of Fisher mass, yet keys dominate measured KL. Second-order prediction tracks typical sequences but misses confident rows. Shared-weight coherence grows with R. Its measured-cost bit allocator lost to Fisher on Ouro-2.6B.",
+ "compute_decider": "None: loop count R is fixed (4 or 32). It only notes that Ouro's own exit gate at threshold 0.5 costs -1.97 pp (Sec. 8).",
+ "key_numbers": "V 94% of Fisher mass vs K 89% of INT4 KL (Table 1/Sec 3); measured/JVP in band 7/21 aggregate, 19/21 median (Table 2); kappa 1.28-1.34 at R=4 (Table 5), 2.68 at R=32 (Table 6); kappa2 4.09 INT4 vs 1.65 INT8; loop-1 layer-1 2-bit key cell 972x its Fisher prediction; measured-cost allocation 0.69 of INT4 KL at 31% bytes (Table 8), 1.134 of Fisher on Ouro-2.6B; 60/176 criteria failed (Table 7)",
+ "code_or_weights": "not stated in main text",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/early_exit_kv/2610.41825.md"
+}

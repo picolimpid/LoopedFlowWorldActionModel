@@ -1,0 +1,13 @@
+{
+ "id": "2612.05210",
+ "title": "SpecWAM: Unlocking Real-Time World Action Models in One GPU-Hour with Draft-and-Correct Decoding",
+ "venue": "arXiv preprint",
+ "peer_reviewed": false,
+ "threat": 2,
+ "threat_why": "Draft-and-correct inside a cached-video WAM with an internal residual gate choosing noise level at a fixed one teacher call; overlaps Q1 (gating baseline) and touches L1 step reduction, but no external decider, no variable budget, no cache-redundancy skipping, and trains LoRA (not gradient-free).",
+ "tldr": "One-pass LoRA draft student reads teacher KV cache; one batch-2 teacher step from the draft noised to 0.2 (correct) and 0.8 (redraw), residual score with calibrated tau75 picks which to execute; matches 10-step FastWAM/FasterWAM at one call.",
+ "compute_decider": "Internal residual gate (teacher correction size over executed prefix, percentile threshold tau75 from calibration rollouts); selects noise level, not step count; compute fixed at 1 teacher call; zero extra decision cost.",
+ "key_numbers": "RoboTwin2 FastWAM 91.24 vs teacher 91.30 (Tab1); FLASH-style 72.40 at 2.70 calls (Tab2); random gate 89.93, always-correct 89.89, raw draft 71.40 (Tab3); 3.3M params, 0.53 GPU-h (Tab5); 18.25 ms, 21.8x on H100 (Tab6)",
+ "code_or_weights": "not stated in text read",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/early_exit_kv/2612.05210.md"
+}

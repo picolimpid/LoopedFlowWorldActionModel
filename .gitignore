@@ -16,3 +16,4 @@ runs/**/checkpoints/
 *.bin
 logs/
 tmp/
+lit/venues/

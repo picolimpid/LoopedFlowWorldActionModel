@@ -61,21 +61,34 @@ def _map(x, edit, step, r):
 
 def edited_core(mot, tokens, freqs, tmod, context_mask, keys, values, mask, *, edit, text_kv, step=0, trace=None):
     """pre -> the edit's core loops -> coda. `trace` (a dict) receives 'pre', 'loop' (state after each executed loop,
-    before its map) and 'last' (the records of the last core block at each executed loop)."""
+    before its map), 'last' (the records of the last core block at each executed loop), 'core_out', 'coda_out', and
+    'tape': the records of every block listed in trace['want'] (physical indices 0..11), keyed (index, r) with r the
+    executed loop of a core block and 0 for the pre and coda blocks."""
     args = (freqs, tmod, context_mask, keys, values, mask, text_kv)
+    want = trace.get('want', ()) if trace is not None else ()
+    if trace is not None:
+        trace.update(loop=[], last=[], tape={})
+
+    def run(index, slot, x, r):
+        tape = [] if trace is not None and (index in want or (index == LAST_CORE and r > 0)) else None
+        x = block_pass(mot, index, slot, x, *args, tape=tape)
+        if tape:
+            if index == LAST_CORE and r > 0:
+                trace['last'].append(tape[0])
+            if index in want:
+                trace['tape'][(index, r)] = tape[0]
+        return x
+
     x = tokens
     for j in range(PRE):
-        x = block_pass(mot, j, j, x, *args)
+        x = run(j, j, x, 0)
     pre = x
     if trace is not None:
-        trace.update(pre=pre, loop=[], last=[])
+        trace['pre'] = pre
     x = _map(x, edit, step, 0)
     for r, video_loop in enumerate(edit['loop_slots'], start=1):
         for j in range(CORE):
-            tape = [] if (trace is not None and j == CORE - 1) else None
-            x = block_pass(mot, PRE + j, PRE + CORE * (video_loop - 1) + j, x, *args, tape=tape)
-            if tape:
-                trace['last'].append(tape[0])
+            x = run(PRE + j, PRE + CORE * (video_loop - 1) + j, x, r)
         if trace is not None:
             trace['loop'].append(x)
         x = _map(x, edit, step, r)
@@ -84,7 +97,9 @@ def edited_core(mot, tokens, freqs, tmod, context_mask, keys, values, mask, *, e
     if trace is not None:
         trace['core_out'] = x
     for j in range(CODA):
-        x = block_pass(mot, PRE + CORE + j, PRE + CORE * LOOPS + j, x, *args)
+        x = run(PRE + CORE + j, PRE + CORE * LOOPS + j, x, 0)
+    if trace is not None:
+        trace['coda_out'] = x
     return x
 
 
@@ -129,16 +144,17 @@ class FixedContext:
                           trace=trace)
         return expert.post(out)
 
-    def rollout(self, noise, steps, edit, traces=None, inputs=None):
+    def rollout(self, noise, steps, edit, traces=None, inputs=None, want=()):
         """Euler steps from `noise`. With `inputs` (the states z_j of another rollout) every step starts from the
-        given state instead of its own previous output (teacher forcing); `traces` collects one trace per step."""
+        given state instead of its own previous output (teacher forcing); `traces` collects one trace per step,
+        with the records of the blocks in `want` (see edited_core)."""
         z = noise
         times, deltas = self.schedule(steps, noise)
         with applied(self.model, edit):
             for j, (t, delta) in enumerate(zip(times, deltas)):
                 if inputs is not None:
                     z = inputs[j]
-                trace = {} if traces is not None else None
+                trace = {'want': tuple(want)} if traces is not None else None
                 v = self.velocity(z, t, edit, step=j, trace=trace)
                 if traces is not None:
                     trace['z'] = z

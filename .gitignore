@@ -9,7 +9,8 @@ lit/pdf/
 lit/txt/
 data/
 models/
-runs/**/checkpoints/
+runs/
+*.npz
 *.safetensors
 *.pt
 *.ckpt

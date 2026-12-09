@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 SUITES = ('libero_spatial', 'libero_object', 'libero_goal', 'libero_10')
+PLUS = os.environ.get('LWM_LIBERO') == 'plus'      # env.sh then puts LIBERO-Plus on the path in place of LIBERO
 MAX_STEPS = {'libero_spatial': 400, 'libero_object': 400, 'libero_goal': 400, 'libero_10': 700}
 SETTLING_STEPS = 30
 EXECUTED_ACTIONS = 10
@@ -41,7 +42,8 @@ def server(gpu, copy, args, requests, replies):
     models = Path(args.models)
     policy = BudgetPolicy(str(models / 'Wan2.1-T2V-1.3B/Wan2.1_VAE.pth'), args.text_cache,
                           fixed=str(models / 'LoopedWAM/libero/LoopedWAM/policy.pt') if args.model == 'fixed' else None,
-                          elastic=str(models / 'LoopedWAM/libero/LoopedWAM-E/policy.pt') if args.model == 'elastic' else None)
+                          elastic=str(models / 'LoopedWAM/libero/LoopedWAM-E/policy.pt') if args.model == 'elastic' else None,
+                          edit=args.edit)
     log = open(Path(args.out) / f'server_gpu{gpu}_{copy}.jsonl', 'a')
     while True:
         item = requests.get()
@@ -105,6 +107,21 @@ def set_cameras(env, on):
         env.env.modify_observable(c, 'active', on)
 
 
+def sensor_noise(env, obs):
+    """LIBERO-Plus degrades the agent-view image inside ControlEnv.step and reset; an observation rendered outside
+    them (render-at-query) gets the same per-image operation here. Stock LIBERO: no change."""
+    level = getattr(env, 'noise', 0)
+    if not level:
+        return obs
+    from PIL import Image
+    from libero.libero.envs import env_wrapper as w
+    image = Image.fromarray(np.ascontiguousarray(obs['agentview_image']))
+    kind = (w.motion_blur, w.gaussian_blur, w.zoom_blur, w.fog, w.glass_blur)[(level - 1) // 10]
+    obs = dict(obs)
+    obs['agentview_image'] = np.asarray(kind(image, severity=level - 10 * ((level - 1) // 10))).astype(np.uint8)
+    return obs
+
+
 def run_task(ask, suite_name, task_id, args):
     import random
 
@@ -115,21 +132,34 @@ def run_task(ask, suite_name, task_id, args):
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    task = benchmark.get_benchmark_dict()[suite_name]().get_task(task_id)
-    initial_states = torch.load(Path(get_libero_path('init_states')) / task.problem_folder / task.init_states_file,
-                                map_location='cpu', weights_only=False)
+    suite = benchmark.get_benchmark_dict()[suite_name]()
+    task = suite.get_task(task_id)
+    if PLUS:    # LIBERO-Plus maps a perturbed task to its base task's initial states inside this method
+        load = torch.load
+        torch.load = lambda path, **kw: load(path, map_location='cpu', weights_only=False)
+        try:
+            initial_states = suite.get_task_init_states(task_id)
+        finally:
+            torch.load = load
+    else:
+        initial_states = torch.load(Path(get_libero_path('init_states')) / task.problem_folder / task.init_states_file,
+                                    map_location='cpu', weights_only=False)
     env = OffScreenRenderEnv(bddl_file_name=str(Path(get_libero_path('bddl_files')) / task.problem_folder /
                                                 task.bddl_file),
                              camera_heights=RESOLUTION, camera_widths=RESOLUTION)
     env.seed(args.seed)
     sparse = args.render == 'query'
-    episodes = []
+    episodes, records = [], []
     try:
         for episode in range(args.trials):
             if sparse:
                 set_cameras(env, True)
-            env.reset()
-            obs = env.set_init_state(initial_states[episode])
+            if args.init == 'official':
+                env.reset()
+                obs = env.set_init_state(initial_states[episode])
+            else:   # a new initial state drawn by the task's own placement sampler, not one of the 50 official ones
+                env.seed(args.init_seed + 100000 * SUITES.index(suite_name) + 1000 * task_id + episode)
+                obs = env.reset()
             if sparse:
                 set_cameras(env, False)
             for _ in range(SETTLING_STEPS):
@@ -140,12 +170,15 @@ def run_task(ask, suite_name, task_id, args):
                 if not pending:
                     if sparse:
                         set_cameras(env, True)
-                        obs = env.env._get_observations(force_update=True)
+                        obs = sensor_noise(env, env.env._get_observations(force_update=True))
                         set_cameras(env, False)
                     image, state = observation(obs)
                     chunk = ask(dict(image=image, state=state, instruction=task.language, seed=args.seed,
                                      loops=args.loops, steps=args.steps))
                     pending = to_libero_actions(chunk)[:EXECUTED_ACTIONS].tolist()
+                    if args.save_queries:
+                        records.append((episode, queries, np.round((image + 1) * 127.5).astype(np.uint8),
+                                        state.astype(np.float32)))
                     queries += 1
                 obs, _, done, _ = env.step(pending.pop(0))
                 steps += 1
@@ -155,7 +188,14 @@ def run_task(ask, suite_name, task_id, args):
                                  seconds=round(time.perf_counter() - t0, 2)))
     finally:
         env.close()
-    return dict(suite=suite_name, task=task_id, instruction=task.language, seed=args.seed, model=args.model,
+    if args.save_queries:
+        path = Path(args.save_queries) / f'{suite_name}_task{task_id}.npz'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(path, episode=np.array([r[0] for r in records]), query=np.array([r[1] for r in records]),
+                            image=np.stack([r[2] for r in records]), state=np.stack([r[3] for r in records]),
+                            success=np.array([e['success'] for e in episodes]), instruction=task.language,
+                            suite=suite_name, task=task_id)
+    return dict(suite=suite_name, task=task_id, name=task.name, instruction=task.language, seed=args.seed, model=args.model,
                 loops=args.loops, steps=args.steps, render=args.render,
                 successes=sum(e['success'] for e in episodes), trials=len(episodes), episodes=episodes)
 
@@ -172,7 +212,14 @@ def worker(index, args, todo, requests, reply):
 
     while (item := todo.get()) is not None:
         suite_name, task_id = item
-        result = run_task(ask, suite_name, task_id, args)
+        try:
+            result = run_task(ask, suite_name, task_id, args)
+        except Exception as error:      # LIBERO-Plus has thousands of generated scenes: record a broken one, go on
+            if not PLUS:
+                raise
+            result = dict(suite=suite_name, task=task_id, seed=args.seed, model=args.model, loops=args.loops,
+                          steps=args.steps, render=args.render, successes=0, trials=0, episodes=[],
+                          error=f'{type(error).__name__}: {error}'[:500])
         path = Path(args.out) / suite_name / f'task{task_id}.json'
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(result, indent=1))
@@ -182,13 +229,14 @@ def worker(index, args, todo, requests, reply):
 
 # ---------------------------------------------------------------------------------------------- main
 def summarize(args):
-    summary = dict(model=args.model, loops=args.loops, steps=args.steps, seed=args.seed, render=args.render, suites={})
+    summary = dict(model=args.model, loops=args.loops, steps=args.steps, seed=args.seed, render=args.render,
+                   edit=args.edit, init=args.init, trials=args.trials, max_batch=args.max_batch, suites={})
     for suite_name in args.suites:
         results = [json.loads(p.read_text()) for p in sorted((Path(args.out) / suite_name).glob('task*.json'))]
         successes, trials = sum(r['successes'] for r in results), sum(r['trials'] for r in results)
-        summary['suites'][suite_name] = dict(success_rate=successes / trials, successes=successes, trials=trials,
-                                             tasks=len(results),
-                                             per_task={r['task']: r['successes'] / r['trials'] for r in results})
+        summary['suites'][suite_name] = dict(success_rate=successes / max(trials, 1), successes=successes, trials=trials,
+                                             tasks=len(results), errors=sum('error' in r for r in results),
+                                             per_task={r['task']: r['successes'] / max(r['trials'], 1) for r in results})
     summary['average'] = float(np.mean([s['success_rate'] for s in summary['suites'].values()]))
     rows = [json.loads(line) for p in Path(args.out).glob('server_gpu*.jsonl') for line in p.read_text().splitlines()]
     if rows:
@@ -218,12 +266,22 @@ def main():
     p.add_argument('--max-batch', type=int, default=1,
                    help='1 keeps every query identical to the released single-query code; larger batches change '
                         'bf16 results slightly and make runs depend on timing')
+    p.add_argument('--init', choices=('official', 'reset'), default='official',
+                   help="reset: new initial states from the task's placement sampler (for calibration data)")
+    p.add_argument('--init-seed', type=int, default=0)
+    p.add_argument('--save-queries', help='directory for the observations of every query (uint8 images, states)')
+    p.add_argument('--edit', help='an edit file of lwm.armc_fit for the fixed model (its loop count replaces --loops)')
+    p.add_argument('--cases', help='JSON list of [suite, task index] to run in place of --suites and --tasks')
     p.add_argument('--out', required=True)
     args = p.parse_args()
     args.suites = args.suites.split(',')
     Path(args.out).mkdir(parents=True, exist_ok=True)
-    todo = [(s, int(t)) for s in args.suites for t in args.tasks.split(',')
-            if not (Path(args.out) / s / f'task{t}.json').exists()]
+    if args.cases:      # a JSON list of [suite, task index], e.g. a LIBERO-Plus subset from lwm.plus_cases
+        cases = [(s, int(t)) for s, t in json.loads(Path(args.cases).read_text())]
+        args.suites = [s for s in SUITES if any(c[0] == s for c in cases)]
+    else:
+        cases = [(s, int(t)) for s in args.suites for t in args.tasks.split(',')]
+    todo = [(s, t) for s, t in cases if not (Path(args.out) / s / f'task{t}.json').exists()]
     if todo:
         ctx = mp.get_context('spawn')
         jobs, requests = ctx.Queue(), ctx.Queue()

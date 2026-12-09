@@ -13,37 +13,22 @@ import torch
 
 from loopedwam.data.normalizer import MODES, load_normalizers
 from loopedwam.data.text import DEFAULT_PROMPT, TextCache
-from loopedwam.models.elastic import action_core, cache_text_kv, load_elastic
+from loopedwam.models.elastic import load_elastic
 from loopedwam.models.loopedwam import ACTION_HORIZON, load_checkpoint
-from loopedwam.models.wan_video_dit import sinusoidal_embedding_1d
 
 
-def fixed_rollout(model, latents, proprio, context, context_mask, noise, loops, steps, core=action_core):
-    """Normalized action chunks [B, 32, A] from the fixed LoopedWAM with `loops` action loops and `steps` steps."""
-    context, context_mask = model._append_proprio_to_context(context, context_mask, proprio)
-    keys, values, attention = model.prefill(latents, context, context_mask)
-    expert = model.action_expert
-    embedded = expert.text_embedding(context)
-    mask = context_mask[:, None, :].expand(-1, ACTION_HORIZON, -1)
-    text_kv = cache_text_kv(expert, embedded)
-    z = noise
-    times, deltas = model.infer_action_scheduler.build_inference_schedule(
-        num_inference_steps=steps, device=z.device, dtype=z.dtype, shift_override=None)
-    schedule = (loops,) * steps if isinstance(loops, int) else tuple(loops)
-    for t, delta, k in zip(times, deltas, schedule):
-        emb = expert.time_embedding(sinusoidal_embedding_1d(expert.freq_dim, t.expand(len(z))))
-        tmod = expert.time_projection(emb).unflatten(1, (6, expert.hidden_dim))
-        out = core(model.mot, expert.action_encoder(z), expert.get_freqs(z.shape[1]), tmod, mask, keys, values,
-                   attention, loops=k, text_kv=text_kv)
-        z = z + expert.post(out) * delta
-    return z
+def fixed_rollout(model, latents, proprio, context, context_mask, noise, loops, steps, edit=None):
+    """Normalized action chunks [B, 32, A] from the fixed LoopedWAM with `loops` action loops (or an edit) and `steps` steps."""
+    from lwm.edits import FixedContext, plain
+    return FixedContext(model, latents, proprio, context, context_mask).rollout(noise, steps, edit or plain(loops))
 
 
 class BudgetPolicy:
     """policy.act('elastic' | 'fixed', loops, steps, images, states, instructions, seeds) -> actions [B, 32, A]."""
 
-    def __init__(self, vae, text_cache, *, fixed=None, elastic=None, benchmark='libero', device='cuda'):
+    def __init__(self, vae, text_cache, *, fixed=None, elastic=None, benchmark='libero', device='cuda', edit=None):
         self.device = device
+        self.edit = torch.load(edit, map_location='cpu', weights_only=False) if isinstance(edit, str) else edit
         self.models, self.norm = {}, {}
         if elastic:
             self.models['elastic'], _ = load_elastic(elastic, vae, device=device)
@@ -68,11 +53,9 @@ class BudgetPolicy:
                                             dtype=torch.float32)[0]
         return self._noise[seed]
 
-    @torch.inference_mode()
-    def act(self, name, loops, steps, images, states, instructions, seeds, normalized=False):
-        """images: [B, 3, H, W] in [-1, 1]; states: raw proprioception [B, D]; loops: int or one int per step."""
-        model, parent, norm = self.models[name], self.parent(name), self.norm[name]
-        dev = self.device
+    def inputs(self, name, images, states, instructions, seeds):
+        """-> image, normalized proprioception, text context, text mask, noise, all on the device."""
+        parent, norm, dev = self.parent(name), self.norm[name], self.device
         proprio = torch.stack([norm['state'].forward(torch.as_tensor(np.asarray(s, dtype=np.float32)))
                                for s in states]).to(dev, torch.float32)
         text = [self.text(DEFAULT_PROMPT.format(task=i)) for i in instructions]
@@ -80,6 +63,14 @@ class BudgetPolicy:
         mask = torch.stack([m for _, m in text]).to(dev, torch.bool)
         noise = torch.stack([self.noise(s, parent.action_dim) for s in seeds]).to(dev)
         image = torch.as_tensor(np.asarray(images)).to(dev, torch.float32)
+        return image, proprio, context, mask, noise
+
+    @torch.inference_mode()
+    def act(self, name, loops, steps, images, states, instructions, seeds, normalized=False):
+        """images: [B, 3, H, W] in [-1, 1]; states: raw proprioception [B, D]; loops: int or one int per step.
+        With an edit loaded, the fixed model runs the edit's loops and `loops` is ignored."""
+        model, parent, norm = self.models[name], self.parent(name), self.norm[name]
+        image, proprio, context, mask, noise = self.inputs(name, images, states, instructions, seeds)
         with torch.autocast('cuda', dtype=torch.bfloat16):
             latents = parent.encode_image(image)
             if name == 'elastic':
@@ -88,7 +79,7 @@ class BudgetPolicy:
                 schedule = (loops,) * steps if isinstance(loops, int) else tuple(loops)
                 z = model.rollout(sample, schedule, noise)
             else:
-                z = fixed_rollout(parent, latents, proprio, context, mask, noise, loops, steps)
+                z = fixed_rollout(parent, latents, proprio, context, mask, noise, loops, steps, edit=self.edit)
         z = z.float().cpu()
         if not torch.isfinite(z).all():
             raise ValueError('non-finite action chunk')

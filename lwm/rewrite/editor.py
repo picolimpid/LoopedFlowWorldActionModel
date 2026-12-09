@@ -121,8 +121,9 @@ class OpenAIEditor:
             except Exception as e:  # noqa: BLE001 - network, rate limit, 5xx: wait and try again
                 error = e
                 code = getattr(e, 'status_code', None)
-                kind = next((k for k in ('invalid_prompt', 'invalid_response') if k in str(e)), None)
-                if code == 400 and kind:        # sporadic false positives of the API's filter: the same call again
+                kind = next((k for k in ('invalid_prompt', 'invalid_response', 'Request blocked') if k in str(e)), None)
+                if code == 400 and kind:        # sporadic false positives of the API's filter (seen in Unifiedmodel-
+                    # Rewrite and here at turn 20 of astra_k2_a): the same, unchanged call again, MAX_FLAGGED times at most
                     flagged += 1
                     self._note(status=f'flagged {kind}', usd=0.0)
                     if flagged >= MAX_FLAGGED:

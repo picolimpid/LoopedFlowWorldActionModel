@@ -494,6 +494,9 @@ def main():
         if session.state['phase'] == 'done':
             print((session.private / 'result.json').read_text())
             return
+        if session.state['phase'] == 'work' and session.state['messages'][-1]['role'] == 'user':
+            session.state['messages'][-1]['content'] += ('\n[The session process was restarted: the kernel starts '
+                                                         'again with no variables; the files are as you left them.]')
         if session.state['phase'] == 'check':
             session.state['phase'] = 'work'
             session.state['turn'] = max(session.state['turn'], session.cfg['turns'])    # go straight to the check

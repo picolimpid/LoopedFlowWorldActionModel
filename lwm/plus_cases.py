@@ -4,6 +4,7 @@
     $LWM_PY -m lwm.plus_cases make --per-category 40 --seed 0 --out data/plus_cases/pilot.json
     LWM_LIBERO=plus; source env.sh; $LWM_PY -m lwm.plus_cases prompts data/plus_cases/pilot.json > tmp/prompts.txt
     $LWM_PY -m lwm.plus_cases table data/plus_cases/pilot.json results/plus/<row> [<row> ...]
+    $LWM_PY -m lwm.plus_cases headroom data/plus_cases/pilot.json results/plus_pilot <row> ... --default <row>
 
 A case is [suite, task index]; the index is the task's id in LIBERO-Plus's task_classification.json minus one, which
 is its position in the suite (`prompts` checks the names). `make` draws the same number of cases per perturbation
@@ -133,6 +134,42 @@ def table(a):
         print(f'best row per case (upper bound, no cost constraint): {100 * best:.1f}')
 
 
+def headroom(a):
+    """Arm A's gate: what choosing the budget per case could add, estimated without reusing an outcome for both the
+    choice and the score. Rows come in pairs `<row>` and `<row>_s<seed>` (the same budget, two noise seeds). The
+    choice is made on one seed (the first listed budget that succeeded there, else --default) and scored on the
+    other seed. `best per case` within one seed is printed beside it: that number also counts lucky draws."""
+    info = classification()
+    cases = [tuple(c) for c in json.loads(Path(a.cases).read_text())]
+    rows = {name: (load_row(Path(a.group) / name, cases), load_row(Path(a.group) / f'{name}_s{a.seed}', cases))
+            for name in a.rows}
+    common = [c for c in cases if all(r.get(c) is not None for pair in rows.values() for r in pair)]
+    n = len(common)
+    print(f'{n} of {len(cases)} cases have both seeds of every row; success rate in %')
+    print(f"{'row':30s}{'seed A':>8s}{'seed B':>8s}{'same':>8s}{'both ok':>9s}")
+    for name, (x, y) in rows.items():
+        print(f'{name:30s}{100 * sum(x[c] for c in common) / n:8.1f}{100 * sum(y[c] for c in common) / n:8.1f}'
+              f'{100 * sum(x[c] == y[c] for c in common) / n:8.1f}{100 * sum(x[c] and y[c] for c in common) / n:9.1f}')
+    for i, label in ((0, 'seed A'), (1, 'seed B')):
+        best = sum(max(pair[i][c] for pair in rows.values()) for c in common) / n
+        print(f'best row per case within {label} (counts lucky draws): {100 * best:.1f}')
+    order = list(rows)
+    for choose, score, label in ((0, 1, 'chosen on A, scored on B'), (1, 0, 'chosen on B, scored on A')):
+        total, picks = 0.0, collections.Counter()
+        for c in common:
+            pick = next((name for name in order if rows[name][choose][c]), a.default)
+            picks[pick] += 1
+            total += rows[pick][score][c]
+        fixed = 100 * sum(rows[a.default][score][c] for c in common) / n
+        print(f'{label}: {100 * total / n:.1f} (always {a.default}: {fixed:.1f}); choices {dict(picks)}')
+    x, y = rows[a.default]
+    lost = [c for c in common if not x[c] and not y[c]]
+    print(f'{a.default} fails on both seeds in {len(lost)} cases; another row succeeds on both seeds in: ' + ', '.join(
+        f'{name} {sum(1 for c in lost if u[c] and v[c])}' for name, (u, v) in rows.items() if name != a.default))
+    by = collections.Counter(info[c]['category'] for c in lost)
+    print('those cases by category:', dict(by))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='command', required=True)
@@ -146,8 +183,14 @@ def main():
     q = sub.add_parser('table')
     q.add_argument('cases')
     q.add_argument('rows', nargs='+')
+    q = sub.add_parser('headroom')
+    q.add_argument('cases')
+    q.add_argument('group', help='directory of the result rows, e.g. results/plus_pilot')
+    q.add_argument('rows', nargs='+', help='row names in the order of preference (cheapest first)')
+    q.add_argument('--seed', type=int, default=43, help='suffix of the second-seed rows')
+    q.add_argument('--default', required=True, help='the row used when no row succeeded on the choosing seed')
     a = p.parse_args()
-    dict(make=make, prompts=prompts, table=table)[a.command](a)
+    dict(make=make, prompts=prompts, table=table, headroom=headroom)[a.command](a)
 
 
 if __name__ == '__main__':

@@ -6,10 +6,10 @@ Everything is under `/mnt/disk1/hanqim2/`. Paths are relative to the repository 
 | Item | Path | Size | Source | Needed for | Delete when |
 |---|---|---|---|---|---|
 | LoopedWAM and LoopedWAM-E, LIBERO checkpoints | `models/LoopedWAM/` | 4.8 GB | huggingface.co/anhdao69/LoopedWAM (Apache-2.0); SHA-256 verified | all LIBERO-family experiments | Arms A-C are finished |
-| Wan2.1 VAE, UMT5-XXL text encoder, tokenizer | `models/Wan2.1-T2V-1.3B/` | 12 GB | huggingface.co/Wan-AI/Wan2.1-T2V-1.3B (Apache-2.0) | image encoding (VAE, 0.5 GB); the text encoder (11.4 GB) only to encode new instructions | text encoder: once all instructions are cached in `data/text_cache`; VAE: with the checkpoints |
+| Wan2.1 VAE and UMT5 tokenizer | `models/Wan2.1-T2V-1.3B/` | 0.5 GB | huggingface.co/Wan-AI/Wan2.1-T2V-1.3B (Apache-2.0) | image encoding | with the checkpoints |
 | LIBERO code, task files and initial states | `ext/LIBERO/` | 0.64 GB | github.com/Lifelong-Robot-Learning/LIBERO (MIT) | simulation | end of project |
 | LoopedWAM code | `ext/LoopedWAM/` | 1 MB | github.com/anhdao69/LoopedWAM at 51aac25 (MIT) | model code | end of project |
-| Instruction embeddings | `data/text_cache/` | 41 MB | computed here | evaluation | end of project |
+| Instruction embeddings: the 40 LIBERO instructions and all 1,509 other instructions of LIBERO-Plus | `data/text_cache/` | 1.6 GB | computed here | evaluation | end of project |
 | Python environment (simulators, torch 2.7.1+cu128) | `/mnt/disk1/hanqim2/envs/lwam_sim` | 8.2 GB | pip | everything | end of project |
 | OSMesa libraries | `/mnt/disk1/hanqim2/envs/lwam_osmesa` | 0.37 GB | conda-forge | software rendering on server01 | end of project |
 | LIBERO-Plus code, task files and assets (457,675 files) | `ext/LIBERO-plus/` | 9.7 GB | github.com/sylvestf/LIBERO-plus at 4976dc3 (no licence file); assets from huggingface.co/datasets/Sylvest/LIBERO-plus (card: MIT) | Arm A (shifted scenes) | Arm A and Arm B are finished |
@@ -26,4 +26,6 @@ Removed so far (all 2026-12-09):
 - the LIBERO-Plus archive `assets.zip` (6.4 GB) after extraction;
 - `lit/pdf/` (234 arXiv PDFs, 1.8 GB): the text versions in `lit/txt/` and the notes stay, and
   `scripts/fetch_arxiv.py` fetches any of them again;
+- the UMT5-XXL text encoder `models_t5_umt5-xxl-enc-bf16.pth` (11.4 GB), after every instruction of LIBERO and
+  LIBERO-Plus was encoded into `data/text_cache/`; a new instruction needs `scripts/download_stage0.sh` again;
 - the conda package archives this project's installs left in `/mnt/disk1/hanqim2/.conda/pkgs` (0.23 GB).

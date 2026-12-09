@@ -126,6 +126,8 @@ def run_task(ask, suite_name, task_id, args):
     import random
 
     import torch
+    if not hasattr(np, 'float_'):       # LIBERO-Plus still uses this alias, which NumPy 2 removed
+        np.float_ = np.float64
     from libero.libero import benchmark, get_libero_path
     from libero.libero.envs import OffScreenRenderEnv
 

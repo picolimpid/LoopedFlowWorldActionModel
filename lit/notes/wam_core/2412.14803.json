@@ -1,0 +1,85 @@
+{
+  "id": "2412.14803",
+  "title": "Video Prediction Policy: A Generalist Robot Policy with Predictive Visual Representations",
+  "authors": "Yucheng Hu*, Yanjiang Guo*, Pengchao Wang, Xiaoyu Chen, Yen-Jen Wang, Jianke Zhang, Koushil Sreenath, Chaochao Lu, Jianyu Chen (IIIS Tsinghua University; Shanghai AI Lab; Shanghai Qi Zhi Institute; RobotEra; UC Berkeley)",
+  "date": "2025-05-04 (arXiv v2, the version read)",
+  "venue": "ICML 2025 (PMLR 267); 'Accept (spotlight poster)' in the project's local venue index",
+  "peer_reviewed": true,
+  "read_extent": "Full main text (Sections 1-6) and all appendices A-C (real-robot per-category tables, video-model data and FVD, extra ablations, hyper-parameter Table 13), from the 1,015-line pdftotext file of arXiv v2. Figures were read by caption only (the images are not in the text file); the reference list was skimmed. Venue confirmed from the paper's footer and from lit/venues/_index_all_titles.jsonl; the arXiv API was not queried.",
+  "tldr": "VPP fine-tunes Stable Video Diffusion (1.5B) into a text-guided video predictor, freezes it, and uses ONE forward pass of it as a vision encoder; a 6-layer Video Former and a small diffusion-transformer head (10 sampling steps) turn its up-sampling-layer features into a 10-step action chunk. No video is generated at test time. CALVIN ABC->D average length 4.33 against 3.65 for the best baseline in Table 1; a second video denoising step gives 4.19 at nearly double the inference time. The loop count is a fixed design choice: nothing is decided per state, nothing is reused between replans, and no weights are edited.",
+  "loop_levels": "L1: video generator cut to a fixed single forward pass (30-step denoising only for visualisation); action head 10 sampling steps, not ablated. L3: closed-loop replanning with 10-action chunks (4 on MetaWorld) at 7-10 Hz on an RTX 4090; the number of actions executed per replan is not stated. L2 and L4: not used; nothing is cached between replans.",
+  "compute_decider": "Fixed schedule chosen by the authors: always one TVP pass per observation and camera view at a fixed diffusion time-step, always 10 action sampling steps. No internal signal, learned gate or external model, so the decision costs nothing. The only evidence on the step count is an average-level ablation: 1 step 4.33 against 2 steps 4.19 (Table 12).",
+  "key_numbers": [
+    {
+      "claim": "CALVIN ABC->D average chained-task length (maximum 5): VPP 4.33; RoboUniview 3.65, Vidman 3.42, GR-1 3.06, Susie 2.69, Uni-Pi 0.92. Evaluation episode count and seeds not reported.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "VPP success for 1 to 5 tasks in a row: 0.965 / 0.909 / 0.866 / 0.820 / 0.769. With 10% of the annotated CALVIN ABC data: VPP 3.25, GR-1 1.41.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "Two TVP denoising steps instead of one: 4.19 against 4.33, and the inference time nearly doubles.",
+      "where": "Table 12 and Appendix C.2"
+    },
+    {
+      "claim": "Diffusion time-step of the single pass 10 / 20 / 30: 4.21 / 4.33 / 4.25 (the unit of the time-step is not defined).",
+      "where": "Table 11"
+    },
+    {
+      "claim": "Features from a single layer 3 / 6 / 9 / 12: 3.72 / 3.88 / 4.29 / 4.05; aggregated over up-sampling layers 4.33; final-layer features only 3.60.",
+      "where": "Table 10; Table 4 (row 'w/o Feature Agg.')"
+    },
+    {
+      "claim": "Latency on one RTX 4090: complete VPP about 140 ms; about 450 ms without the Video Former (score 3.86).",
+      "where": "Table 4 and Sec. 5.2"
+    },
+    {
+      "claim": "TVP forward pass takes less than 160 ms; 7-10 Hz on an RTX 4090; action chunks of 10 steps.",
+      "where": "Sec. 5.1, 'Policy Roll-out Details'"
+    },
+    {
+      "claim": "Action head: 10 sampling steps; diffusion transformer with 4 encoder + 4 decoder layers, width 384; Video Former with 6 layers and 16x14 tokens; action chunk 10x7 on CALVIN and 4x4 on MetaWorld.",
+      "where": "Table 13"
+    },
+    {
+      "claim": "Replacing the video-diffusion encoder: Stable-VAE 2.58, Voltron 1.54, VC-1 1.23 (VPP 4.33).",
+      "where": "Table 3"
+    },
+    {
+      "claim": "Stage-1 ablations: without internet data 3.97; without CALVIN video 3.31; without internet data and SVD pre-training 1.63.",
+      "where": "Table 4"
+    },
+    {
+      "claim": "Single camera view (static only): 3.58. Video Former without temporal attention: 4.18.",
+      "where": "Table 12"
+    },
+    {
+      "claim": "MetaWorld, 50 tasks: VPP 0.818 easy (28 tasks) / 0.493 middle (11) / 0.526 hard (11) / 0.682 average; GR-1 0.725 / 0.327 / 0.451 / 0.574. Trials per task not reported.",
+      "where": "Table 2"
+    },
+    {
+      "claim": "Real robots: Franka Panda 0.85 seen / 0.73 unseen (Susie 0.56 / 0.46); dexterous hand 0.75 seen / 0.60 unseen / 0.68 tool use (Susie 0.45 / 0.28 / 0.23); 10 to 100 trials per task category.",
+      "where": "Table 5; trial counts in the captions of Tables 6 and 7"
+    },
+    {
+      "claim": "Training cost: TVP fine-tuning 2-3 days on eight A100 GPUs; policy stage 6-12 hours on four A100 GPUs.",
+      "where": "Sec. 5.1, 'VPP Training Details'"
+    },
+    {
+      "claim": "Video model: Stable Video Diffusion, 1.5B parameters, output 16x256x256; stage-1 data 375,192 trajectories; FVD on Bridge 41.4 against 246.3 for Seer.",
+      "where": "Sec. 4.1; Table 8; Table 9"
+    }
+  ],
+  "q1": "Not done. VPP makes no per-state decision: the video generator always gets exactly one forward pass and the action head always 10 sampling steps. It gives us a control and a warning. Control: a policy head trained on single-pass features, run with one pass always; in VPP a second denoising step did not help on average (4.19 against 4.33, Table 12) and nearly doubled the inference time. Warning: if the same holds for FlowWAM-type models (25 video steps), the video step count offers a decision model nothing to allocate, and adaptivity would have to act on other loops (action-head steps, replan interval). Left open: only averages are reported, with no per-task or per-state breakdown of the 1-against-2-step difference, no trial counts, and no policy that reads fully denoised features, so whether some states benefit from more video steps is not answered.",
+  "q2": "Not done. Nothing is cached or reused between replans: the frozen 1.5B TVP model is run again for every observation and separately for each camera view (pass under 160 ms; complete model about 140 ms, 7-10 Hz on an RTX 4090). With the video loop already at one step, reuse of TVP features across consecutive replans is the remaining place for skipping in this design, and the paper does not test it. The split of the latency between the TVP pass and the 10 action sampling steps is not reported. The Video Former ablation (about 450 ms against about 140 ms, Table 4) shows that the number of conditioning tokens the action head reads changes latency by a factor of about 3.",
+  "q3": "Not done. There is no weight edit of any kind. The video model is frozen, and tolerance to a single pass is obtained by gradient training of a new reader (6-layer Video Former plus a 4+4-layer diffusion-transformer head; 6-12 hours on four A100 GPUs, Sec. 5.1) on single-pass features. That is the trained baseline a closed-form rewrite must be compared with: if a small trained reader already absorbs the loss from cutting the video loop to one pass, a least-squares or rank-k rewrite has to be cheaper or training-free to be of interest. The reader is sensitive to which features it gets (single layer 3.72-4.29 against 4.33 aggregated, Table 10; time-step 4.21-4.33, Table 11); these are fixed knobs here.",
+  "threat": 1,
+  "threat_why": "Context and baseline, not overlap. VPP removes the video denoising loop by a fixed design choice (always one pass) plus gradient training of a reader head. It has no decision model or gate (Q1), no reuse or skipping across loops (Q2) and no gradient-free weight rewrite (Q3). Its relevance is a risk to the motivation of Q1: on CALVIN ABC->D a second video step did not help on average, so a fixed single-pass baseline must be among our controls.",
+  "lasting": "The qualitative finding, that a policy can read one forward pass of a video model instead of a generated video, agrees with the later Fast-WAM and FAR results in the project's notes, so it has held up. The specific numbers depend on one backbone (Stable Video Diffusion, 1.5B) fine-tuned on the benchmarks' own videos (3.31 without CALVIN video, Table 4), and the encoder comparison (Table 3) does not match model size, so the paper does not isolate prediction as the cause of the gain.",
+  "caveats": "No evaluation episode counts, seeds or confidence intervals for CALVIN and MetaWorld, so differences of 0.1-0.15 in average length (1 against 2 steps; time-step 10/20/30) may be noise. No policy reading fully denoised (30-step) features was tested; the only step-count evidence is 1 against 2 steps, and whether the 2-step head was retrained is not stated. Latency is not split between the TVP pass and the head; it is not stated whether both camera views are included or how many actions of a chunk are executed before replanning. Several CALVIN baseline numbers are copied from other papers. Text and tables disagree in places: Sec. 5.1 quotes a previous best of 3.35 while Table 1 has 3.65; the abstract's 18.6% matches 4.33 against RoboUniview's 3.65 and the introduction's 41.5% matches 4.33 against GR-1's 3.06 (my arithmetic); the 31.6% real-robot gain in the abstract is not derived in the text and I could not reproduce it exactly from Tables 5 and 7; dexterous-hand data are 4,000 trajectories in Sec. 5.3, 2.5k in Appendix A.2 and 2,476 in Table 8; Sec. 5.2 cites Table 5 for the Video Former ablation, which is in Table 4. Code is said to be in the supplementary material, with no public URL in the paper; weights are not mentioned. Figures were read by caption only. A paper titled 'Dyn-VPP: Video Prediction Policy Optimization for Improved Visual Dynamics' is listed under icml-2026 in the local venue index and looks, by its title, like a follow-up; it was not read.",
+  "benchmark_notes": "CALVIN ABC->D: train on environments A, B, C, test on unseen D; five chained language tasks; metric is the average number completed (maximum 5); VPP success falls from 0.965 for one task to 0.769 for five in a row (Table 1). MetaWorld: 50 tasks split 28 easy / 11 middle / 11 hard, VPP 0.818 / 0.493 / 0.526 (Table 2), 50 oracle demonstrations per task for training. Real robots: Franka Panda (2,000 trajectories, 30+ tasks) and a 12-DoF dexterous hand, with seen / unseen / tool-use splits. Episode counts for the two simulators are not reported, and neither benchmark labels difficulty per state. Rendering and simulator requirements are not discussed.",
+  "code_url": "not stated (the paper says only 'Code can be found at supplementary materiel'; videos at https://video-prediction-policy.github.io)",
+  "weights_url": "not stated",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_core/2412.14803.md"
+}

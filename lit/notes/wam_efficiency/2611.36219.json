@@ -1,0 +1,77 @@
+{
+  "id": "2611.36219",
+  "title": "Looped-WAM: Efficient Robotic Manipulation via Looped World Action Modeling",
+  "authors": "Jingpeng Yang*, Yikun Wang*, Panjun Liu, Xinyao Zhuang, Weiye Xu, Jiajun Deng†, Wengang Zhou†, Houqiang Li (University of Science and Technology of China; * equal contribution, † corresponding)",
+  "date": "2026-11-26 (arXiv v1, the version read)",
+  "venue": "arXiv preprint (unreviewed). The paper names no venue; it has a 'Supplementary Material' section. The arXiv API entry (checked 2026-12-09) has no journal_ref, and its comment is only '18 pages'.",
+  "peer_reviewed": false,
+  "read_extent": "Full main text (Sec. 1-5, Tables 1-6, Figs. 1-6 as extracted text) and all of Supplementary A-D (training hyperparameters in Tables 7-8, per-task LIBERO-Plus results for k=1-8 and adaptive in Table 9, episode steps in Table 10, OpenWAM initialization in Table 11, per-task RoboTwin results for k=1-8 and adaptive in Table 12, episode steps in Tables 13-14, latency in Table 15), from the 1,162-line pdftotext file. References were skimmed, not read. The figure images were not seen; only the numbers that survive in the text were used. The project page was not opened, so whether code or weights are released is unverified.",
+  "tldr": "A roughly 3B Fast-WAM-style world action model whose video and action branches each use 5 Pre-loop, 5 weight-shared In-loop and 5 Post-loop blocks, distilled from Wan2.2-5B. Training supervises the outputs at loops 1-4, so one checkpoint runs with 1-4 loops. A linear exit gate on the action hidden state, the noise level and the change between loops picks the loop depth separately at each denoising step. Fixed 3-4 loops reach 70.2-70.5 on LIBERO-Plus and 92.8 on RoboTwin 2.0 at half Fast-WAM's parameters and about the same latency. The gate adds about 1 point on LIBERO-Plus (71.47 at a mean depth of 2.59) and nothing on RoboTwin (92.6 at mean depths of 2.39-2.47). There is no random-depth control and no latency for adaptive mode.",
+  "loop_levels": "L4 (main): weight-shared In-loop of 5 blocks in both branches, 1-4 loops (trained with a maximum of 4, tested out to 8). L1: flow-matching action denoising, 10 steps in the latency runs; the steps used in the success evaluations are not stated. Loops run inside each denoising step, so loop depth and step count are set independently. L2: no autoregressive video. Future video is skipped at inference, and the observation is encoded once per observation at a predefined video depth Nv (value not stated). Its per-loop ('logical layer') K/V are cached and reused across action denoising steps and loop iterations (Sec. 3.1, 4.4, Fig. 2). L3: the action horizon is 32 in training and the latency runs use a 16-step chunk; the number of actions executed before replanning is not reported.",
+  "compute_decider": "A learned internal gate (Sec. 3.3). Two independent linear heads (one for loop 1, one for later loops) compute p = sigmoid(W g + b). The input g is the flattened action hidden state, the normalized loop depth and the noise level σt; from the second loop on it also includes the hidden-state change between consecutive loops. The loop exits when p > τ = 0.5 or after N = 4 loops, and the decision is made separately at each denoising step. Labels: with the backbone frozen, all 4 loops are run, and the target depth R* is the smallest argmin of the per-depth action flow-matching loss plus β(R−1)/(N−1). The gate is trained with weighted BCE, each decision weighted by min(1, |J(k) − min J(R>k)|/γ); only gate parameters are updated. β, γ, and the data and size of the gate's training set are not reported. Only the action branch is adaptive; the video prefill uses a fixed Nv. The gate is one linear layer, so its cost is negligible, but the latency and FLOPs of adaptive mode are not reported anywhere.",
+  "key_numbers": [
+    {
+      "claim": "LIBERO-Plus average success, fixed k=1/2/3/4/5/6/7/8 loops: 66.25/69.39/70.45/70.24/69.81/69.66/69.36/68.82; adaptive 71.47 at mean executed depth 2.59 (τ=0.5, at most 4 loops). These are zero-shot evaluations of LIBERO-trained checkpoints.",
+      "where": "Table 9, Supp. B.1; Table 4; Table 1"
+    },
+    {
+      "claim": "LIBERO-Plus: 10,030 episodes at each loop count; per-task numbers weight the seven distribution shifts equally.",
+      "where": "Table 10, Supp. B.1-B.2"
+    },
+    {
+      "claim": "LIBERO-Plus, adaptive vs fixed 4-loop by shift category: camera 43.42 vs 37.00 (+6.42), noise 89.70 vs 86.27 (+3.43), language 46.27 vs 48.60 (−2.33), light 94.97 vs 95.16, background 76.92 vs 77.96. Fast-WAM (6B) averages 51.4, LingBot-VA 69.5, OpenVLA-OFT 69.6.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "RoboTwin 2.0 Clean/Randomized/average, fixed k=1: 90.76/90.02/90.39; k=2: 92.84/92.14/92.49; k=3: 93.40/92.18/92.79; k=4: 93.02/92.54/92.78; k=5 average 92.69; k=6 average 91.20; k=8: 81.04/79.24. Adaptive: 93.10/92.04/92.6. Fast-WAM: 91.9/91.8/91.8.",
+      "where": "Tables 2, 4, 12"
+    },
+    {
+      "claim": "RoboTwin adaptive mean loops per episode: 2.47 (Clean), 2.39 (Randomized); 100 episodes per task and setting, 5,000 episodes per setting.",
+      "where": "Supp. C, Table 12"
+    },
+    {
+      "claim": "RTX 3090, BF16, one 16-step chunk with 10 denoising steps, wall-clock: L1 251.30 ms, L2 334.58, L3 411.95, L4 492.57; Fast-WAM 492.82, LingBot-VA 1504.52, Motus 1490.87. TFLOPs per chunk L1-L4: 1.017-1.999. Peak memory: L4 6.66 GiB vs Fast-WAM 12.25 GiB.",
+      "where": "Table 15, Supp. D"
+    },
+    {
+      "claim": "Model-trunk latency, 4 loops: 444.92 ms baseline; 392.85 with cache reuse; 108.91 with CUDA Graph; 96.53 with Triton kernels (4.60x). Dropping to 1 loop: 49.44 ms (9.0x). By my arithmetic, (96.53 − 49.44)/3 is about 16 ms per extra loop per chunk.",
+      "where": "Fig. 6, Sec. 4.4"
+    },
+    {
+      "claim": "Explicit loop-index conditioning through AdaLN lowers LIBERO-Plus from 70.24 to 67.35.",
+      "where": "Table 6, Sec. 4.3.3"
+    },
+    {
+      "claim": "Completion steps on 5 author-selected hard RoboTwin tasks: adaptive has the fewest in 8 of 10 task-setting pairs (e.g., Open Microwave Clean: 598.15 at k=1, 545.53 at k=4, 782.47 at k=6, 540.67 adaptive). Failed episodes count at the step limit.",
+      "where": "Table 5, Tables 13-14"
+    },
+    {
+      "claim": "Real robot (AgileX NERO), fixed-depth Looped-WAM vs Fast-WAM, 21 trials per task: Classify 19% vs 29%, Packing 76% vs 57%, Tower 71% vs 62%; average 56% vs 49%. Adaptive mode was not tested on the robot.",
+      "where": "Table 3"
+    },
+    {
+      "claim": "Initializing the video backbone with 15 layers sampled from OpenWAM gives 74.00% on LIBERO-Plus at k=4 (episodes pooled; a different averaging from Table 9).",
+      "where": "Table 11, Supp. B.3"
+    },
+    {
+      "claim": "Training: video backbone distilled for 80,000 steps, then joint training for 5 epochs; batch 128, learning rate 1e-3, 8 A100s; supervised depths k=1-4; hidden size 1024; action horizon 32.",
+      "where": "Tables 7-8, Supp. A"
+    },
+    {
+      "claim": "My own computations from the per-task tables. Best fixed depth per task, chosen after the fact from k=1-4: 71.58 on LIBERO-Plus (adaptive 71.47) and 94.34 Clean / 93.32 Randomized on RoboTwin (adaptive 93.10 / 92.04). Adaptive vs k=3, wins/losses: LIBERO-Plus 25/15 of 40 tasks; RoboTwin Clean 15/21 and Randomized 15/16 of 50 tasks. 18 of 50 Clean and 15 of 50 Randomized RoboTwin tasks score at least 97 at every k=1-4; only 4 Clean and 5 Randomized tasks span 10 or more points across k=1-4. A rough binomial SE of the LIBERO-Plus difference at n≈10,030 is 0.65 points, so adaptive minus k=3 (+1.02) is about 1.6 SE.",
+      "where": "derived from Tables 9 and 12 (not stated in the paper)"
+    }
+  ],
+  "q1": "This is the purpose-trained, internal-signal baseline for adaptive loop depth (L4) in a WAM, and a Jev-style decision has to beat it. Its own gain is small: +1.02 over the best fixed depth (k=3) on LIBERO-Plus at a mean depth of 2.59, and −0.2 on RoboTwin at 2.4-2.5 loops, which lies between k=2 and k=3 in both compute and success. The paper does not rule out that a random depth mix with the same mean would do as well, so a matched-compute random control (like the KIWI and 'Good Judgment, Bad Advice' placebos) is required in our experiments. Granularity matters. The gate decides at every denoising step for almost nothing. On the optimized trunk a loop costs about 16 ms per chunk, so the gate's saving of about 1.5 loops is worth about 24 ms per chunk (about 120 ms on the unoptimized wall-clock path in Table 15). Jev takes about 0.1 s per call, so even one call per chunk costs as much as or more than it saves. An external decision model must decide per segment or episode, run asynchronously off the critical path, or be justified by success gains rather than speed. Gate labels come from the per-depth flow-matching loss with a linear compute penalty, a training-loss proxy rather than the measured effect on success. Learning the decision from measured outcome effects (SGE-style, randomized depths with inverse-propensity labels) is still open and is a natural Q1 variant. The per-category LIBERO-Plus results (camera +6.4, language −2.3) show that adaptive depth helps in some states and hurts in others, which a state-level decision could exploit.",
+  "q2": "Partial overlap only. The gate's input includes the change in hidden state between consecutive loops, a 'this loop repeats the previous one' signal, but it feeds the exit decision rather than a skip or reuse rule. The K/V reuse is exact: the observation's per-loop K/V and the text embeddings are computed once per observation and reused across denoising steps and loop iterations. That is possible because future video is not generated at inference (cache reuse gives 1.13x, Fig. 6). There is no approximate reuse of K/V from a skipped or previous loop, and no measurement of how similar consecutive loops' K/V are. That question stays open, but the headroom is small, since a whole loop costs only about 16 ms per chunk after their kernel work.",
+  "q3": "No weight rewrites of any kind. Fewer loops are tolerated through training: deep supervision at k=1-4 through a shared Post-loop makes one loop usable (66.25 LIBERO-Plus, 90.39 RoboTwin), unlike the UCF LoopedWAM without elastic training. The room for a gradient-free edit on this model is therefore small: L1 trails L3 by 4.2 points (LIBERO-Plus) and 2.4 (RoboTwin). A second possible target is extrapolation past the training depth, which degrades sharply (k=8: 68.82 LIBERO-Plus, 81.04/79.24 RoboTwin). Loop-index conditioning via AdaLN hurts (−2.9 points), a data point for any knob-shift edit keyed on the loop index.",
+  "threat": 2,
+  "threat_why": "It does part of Q1: a model that decides how many weight-tied loops (L4) a state needs, inside a looped WAM, at every denoising step, from a learned linear gate on internal signals (action hidden state, noise level, change between loops). Q1's distinctive parts remain untouched: an external fast decision model (Jev or an open clone), typed questions, calibrated probabilities, coarser per-chunk or per-episode granularity, and labels from measured success effects. Nothing here does Q2 (approximate K/V or loop skipping) or Q3 (gradient-free rewrites). The adaptive gain is small and lacks a random control, so this is a baseline and a warning rather than a pre-emption.",
+  "lasting": "The looped Pre/In/Post design with deep supervision, which gives a usable range of 1-4 loops at about half the parameters and memory of Fast-WAM, is likely to last as a baseline architecture. The adaptive-gate result is fragile. It is about 1 point on LIBERO-Plus with no random control, and nothing on RoboTwin, where many tasks are saturated. Simply fixing k=3 explains most of it.",
+  "caveats": "No matched-compute random-depth or per-task fixed-depth control for the gate. No latency or FLOPs for adaptive mode, and no statement of whether the mean depth counts the video prefill. Not reported: Nv in adaptive mode, β, γ, the gate's training data, the number of denoising steps in the success evaluations, and the actions executed per chunk. The action horizon is 32 in training but the latency runs use 16-step chunks. 4-loop latency differs between Fig. 6 (444.92 ms, trunk only) and Table 15 (492.57 ms, wall-clock). It is unclear which logical-layer video K/V the action branch reads when it exits before Nv. Single run, no seeds or confidence intervals; the per-task LIBERO-Plus numbers fluctuate by up to about 10 points between adaptive and k=3. The 5 tasks for completion steps were chosen by the authors, and the step means count failed episodes at the step limit, so fewer steps partly reflect higher success. The real-robot test covers the fixed model only (21 trials per task, one baseline). The source of the baseline numbers (rerun or copied) is not stated. LIBERO-Plus results are zero-shot from LIBERO-trained checkpoints.",
+  "benchmark_notes": "LIBERO-Plus (7 shift categories, 40 tasks, 10,030 episodes per setting; MuJoCo, so it runs on server01 with OSMesa) is the more depth-sensitive and heterogeneous benchmark here: depth effects differ by category and by task. RoboTwin 2.0 (50 tasks, 100 episodes per task and setting; SAPIEN, so server03) is largely saturated for this question: 18 of 50 Clean tasks score at least 97 at every depth 1-4, and only 4-5 tasks move 10 or more points across depths (Hanging Mug, Turn Switch, Blocks Ranking Size, Move Stapler Pad, Stamp Seal and others). Both benchmarks reach 1-4 points of headroom at most from adaptive depth on this model.",
+  "code_url": "not stated (project page https://looped-wam.github.io/ only; not opened)",
+  "weights_url": "not stated",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2611.36219.md"
+}

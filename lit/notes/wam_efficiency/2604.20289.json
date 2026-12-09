@@ -1,0 +1,81 @@
+{
+  "id": "2604.20289",
+  "title": "X-Cache: Cross-Chunk Block Caching for Few-Step Autoregressive World Models Inference",
+  "authors": "AI Infra Team, XPeng Inc. Contributors: Yixiao Zeng (core contributor), Jianlei Zheng, Chaoda Zheng, Shijia Chen, Mingdian Liu, Tongping Liu, Tengwei Luo. Advisors and project leads: Yu Zhang, Boyang Wang, Linkun Xu, Siyuan Lu, Bo Tian, Xianming Liu.",
+  "date": "2026-05-05 (v2, the version read; v1 submitted 2026-04-22 per the arXiv API)",
+  "venue": "arXiv technical report (unreviewed)",
+  "peer_reviewed": false,
+  "read_extent": "Full text of v2 from lit/txt/2604.20289.txt (816 lines): sections 1-7, Tables 1-3 and all figure captions. The paper has no appendix. Reference list skimmed. Figure images were not seen (text extraction only) and the project page was not opened. Venue checked in the page header ('Technical Report'), once in the arXiv API (comment 'Technical Report, update demonstration website'; no journal_ref) and in the local venue title index (no match).",
+  "tldr": "Training-free caching for a 4-step autoregressive driving world model (X-World, built on WAN 2.2) that reuses each DiT block's residual from the previous chunk when a cheap input fingerprint matches, except on block 0 and on chunks that write the KV cache. It skips 71% of block evaluations for a 2.6-2.7x DiT speedup at 51-55 dB PSNR against the model's own dense rollout, on 13 internal in-distribution clips. The skip pattern is the same in every scenario and sits at a structural ceiling, so the gate behaves mostly like a fixed schedule; there is no baseline and no task-level metric.",
+  "loop_levels": "L1 x L2: skips DiT block evaluations at matching (denoising step, block) cells across consecutive autoregressive chunks. The 4 denoising steps per chunk and the chunk cadence stay fixed; chunks that write the rolling KV cache are computed in full. L3 only indirectly (in closed-loop use each chunk waits for an external policy's action; in the experiments actions are replayed from recordings). L4 not touched. The DiT appears to have 30 blocks (the block axis of Figs. 5-6 ends at 29; not stated in the text).",
+  "compute_decider": "Internal signal plus fixed rules; no learned gate, no external model. For each (step, block) cell a fingerprint of the block input (about 32 tokens per camera sampled on the frame-height-width grid, in three camera groups; the all-token mean; the chunk's action vector) is compared with the one from the previous chunk. The cell is skipped if the minimum cosine similarity is at least max(floor 0.97, moving average of past similarity minus 0.02; EMA coefficient 0.3) and the maximum token deviation is below 2.0 (Table 1). Fixed rules: block 0 is always computed; chunks whose clean latent is written to the KV cache are computed in full; step-0 protection and a maximum-staleness counter exist but are off in the default experiments. The cost of the decision is not reported; DiT time falls to 37-38% of dense while 28-29% of block evaluations remain (Table 2, my arithmetic).",
+  "key_numbers": [
+    {
+      "claim": "Urban street (7 clips): 7-camera PSNR 51.37 dB, SSIM 0.9990, LPIPS 3.3e-4 against the dense rollout; skip rate 71.4%; DiT 1.392 s per chunk against 3.682 s dense; speedup 2.65x",
+      "where": "Table 2 and its caption"
+    },
+    {
+      "claim": "Highway (3 clips): PSNR 54.67 dB, SSIM 0.9991, LPIPS 1.9e-4; skip rate 71.6%; DiT 1.365 s per chunk against 3.633 s dense; speedup 2.66x",
+      "where": "Table 2 and its caption"
+    },
+    {
+      "claim": "U-turn (3 clips, the largest cross-chunk motion): PSNR 52.04 dB, SSIM 0.9990, LPIPS 3.1e-4; skip rate 71.3%; DiT 1.364 s per chunk against 3.688 s dense; speedup 2.70x",
+      "where": "Table 2 and its caption"
+    },
+    {
+      "claim": "Ablation clip (one 264-frame highway clip): dense 3.637 s per chunk; default X-Cache 53.384 dB, 71.3% skip, 1.406 s, 2.59x",
+      "where": "Table 3"
+    },
+    {
+      "claim": "Step-0 protection on (step 0 always computed): 53.389 dB, 53.5% skip, 1.975 s, 1.84x; quality unchanged, so step-0 cells supply 17.8 of the 71.3 skip points (my subtraction)",
+      "where": "Table 3, section 4.1"
+    },
+    {
+      "claim": "KV-update-chunk protection off: PSNR 21.461 dB, SSIM 0.8067, LPIPS 1.77e-1, skip 62.8%, 1.670 s, 2.18x; the only ablation that damages quality",
+      "where": "Table 3, section 4.2 (the text of 4.2 says the skip rate improves by 9 points, which contradicts the table)"
+    },
+    {
+      "claim": "Front anchor off (block 0 may be skipped; step-0 protection on): 53.622 dB, 55.4% skip, 1.902 s, 1.91x, i.e. 1.9 points more skip and about 70 ms less than the step-0-protected row",
+      "where": "Table 3, section 4.3"
+    },
+    {
+      "claim": "Quality floor swept from 0.90 to 0.96 (step-0 protection on): 53.37-53.40 dB, 53.5% skip, 1.96-1.98 s, 1.84x, i.e. no effect",
+      "where": "Table 3, section 4.4"
+    },
+    {
+      "claim": "Per-block skip rate: blocks 1-19 at 0.75, which the caption calls the theoretical plateau 'implied by W=1 warmup over the 4-chunk reuse window'; blocks 20-26 at about 0.69; the same curve for one representative clip per scenario",
+      "where": "Fig. 6 and section 3.2"
+    },
+    {
+      "claim": "Mean cross-chunk cosine similarity of block inputs: above 0.95 for blocks 1-19, about 0.90 for blocks 20-26, varying within about 0.02 across the 4 denoising steps",
+      "where": "Fig. 5 and section 3.2"
+    },
+    {
+      "claim": "Per-chunk cosine similarity is concentrated at 1.0 (median and 75th percentile are 1.0 on all 7 urban clips); the moving-average-minus-margin threshold sits around 0.94-0.95 on most cells",
+      "where": "Section 4.4"
+    },
+    {
+      "claim": "Test set: 13 internal clips (7 urban street, 3 highway, 3 U-turn), 264 frames each (about 22 s at 12 FPS), 7 cameras, from a held-out split of the X-World training distribution",
+      "where": "Section 3.1.3"
+    },
+    {
+      "claim": "Hardware: one Alibaba T-Head Zhenwu 810E accelerator with 96 GB HBM2e, BF16; timings are averages per chunk and cover the DiT only (no VAE, data loading or transfer)",
+      "where": "Sections 3.1.1 and 3.1.4"
+    },
+    {
+      "claim": "Model: X-World, built on WAN 2.2, causal DiT with 4-step denoising per chunk and a fixed-size rolling KV cache with FIFO eviction; parameter count, resolution and frames per chunk are not reported",
+      "where": "Section 3.1.2"
+    }
+  ],
+  "q1": "Not addressed: there is no external or learned decision model; compute is set by an internal similarity threshold plus fixed rules. The evidence argues against state-dependent decisions for this kind of reuse on in-distribution driving: the skip rate is 71.3-71.6% on urban, highway and U-turn clips, the same blocks are skipped everywhere, and the conclusion says the cosine pattern 'is driven by block position in the DiT rather than by scene content'. The only state-dependent trace is a PSNR dip in frames 50-140 of the U-turn clip (Fig. 4, section 3.2), where the gate recomputes more often. For us: a System One decider must beat (a) this cheap internal gate and (b) a fixed periodic schedule at the same skip rate, and must be tested on scenes where similarity really varies, which this paper does not include. Budget: the cache saves about 2.3 s of DiT time per chunk (3.68 to 1.39 s, Table 2), so a 0.1 s decision is affordable once per chunk but not per (step, block) cell (116 gated cells per chunk if the DiT has 30 blocks, my count).",
+  "q2": "Direct overlap. This is the Q2 mechanism applied to the video-generation phase of an autoregressive, action-conditioned world model: a block is skipped when its input nearly repeats the previous chunk's, and the cached residual is reused; no training (71% of block evaluations skipped, 2.6-2.7x DiT speedup). With FGA-WAM covering the action expert, the cross-call skip idea now exists for both phases. What it forces on us: (1) any pass that writes persistent K/V must be computed exactly; letting the gate skip on KV-update chunks drops PSNR from 53.4 to 21.5 dB (Table 3), so reusing K/V from the previous loop cannot mean writing approximate K/V into a cache that later chunks read; (2) a fixed-schedule control at matched skip rate: blocks 1-19 sit at the 0.75 ceiling in every scenario, so the gate behaves mostly like 'compute one chunk in four, reuse on the other three' (my reading of the Fig. 6 caption; the paper does not run this control); (3) X-Cache itself as the internal-signal baseline. Left open: any task-level metric (no policy, no closed-loop driving score); skipping whole denoising steps, chunks or replans instead of blocks; out-of-distribution or long-tail scenes; many-step models such as FlowWAM (25 steps), where cross-step and cross-chunk reuse could be combined; models that draw fresh noise for every chunk (section 2.5 says noise is resampled per KV-update cycle, and step-0 cells are skipped as often as later steps, which suggests that chunks inside a cycle share noise; my inference); blocks 20-26, which are less similar across chunks; and the quality-speed frontier, which the authors say they have not mapped (section 5). Cross-step caches named but not compared: FlowCache, SCOPE, WorldCache, BWCache, DeepCache, delta-DiT; Block Cascading is ruled out because it needs future conditioning.",
+  "q3": "Not addressed. No weights are changed; reuse is a plain additive copy of the stale residual (block output = current input + cached residual, Eq. 4) with no correction term. Open for us: a closed-form (least-squares or low-rank) correction of the reused residual, or of the K/V written on KV-update chunks, which are what cap the skip rate at 75% here. The paper gives no evidence either way.",
+  "threat": 3,
+  "threat_why": "Q2. X-Cache already does the core of Q2 for the video phase: for every (denoising step, block) cell it decides whether the computation would repeat the previous autoregressive chunk and, if so, reuses the cached residual; it also identifies the KV-cache write as the one pass that must not be approximated. It does this without training on a WAN 2.2-based action-conditioned world model. Not covered: a policy-type WAM with task success as the metric (X-World is a simulator and only pixel fidelity to its own dense output is measured), skipping at the level of whole steps, chunks or replans, heterogeneous or out-of-distribution states, and any evidence that a state-adaptive gate beats a fixed schedule (the gate sits at its ceiling in every scenario). Q1 (an external fast decider) and Q3 (weight rewrites) are not touched.",
+  "lasting": "Two structural points should last: redundancy across chunks survives few-step distillation, and the pass that writes the KV cache must be computed exactly. The numbers rest on one closed production model, 13 in-distribution clips of 22 s, pixel fidelity against the model's own dense output and no baseline; a fixed periodic schedule may explain the whole gain, so the adaptive gate itself may not survive a proper control.",
+  "caveats": "No comparison with any other caching method or with a fixed schedule; the claim that cross-step caching fails at 4 steps is asserted, not measured. Internal inconsistencies: quality floor 0.95 in section 2.4 against 0.97 in Tables 1 and 3; step-0 protection described as on 'by default' in section 2.5 against off in Table 1 and section 4.1; section 4.2 says removing KV-update protection improves the skip rate by 9 points, while Table 3 shows it falling from 71.3% to 62.8% with a lower speedup (2.18x against 2.59x). Ablations and default tuning use a single clip; no seeds, repeats or timing variance. Model and data are internal and no code release is stated, so nothing can be reproduced. Not reported: frames per chunk, resolution, model size, KV-update cadence (only a '4-chunk reuse window' in the Fig. 6 caption), cost of the gate. Timings are per-chunk averages of the DiT alone on a non-NVIDIA accelerator; fully computed KV-update chunks presumably still take the dense time, so worst-case latency and the real-time factor cannot be checked. The '30 blocks' and 'one fully computed chunk in four' statements are my inferences from Figs. 5-6. Figure images were not seen.",
+  "benchmark_notes": "No public benchmark. 13 internal clips (7 urban street, 3 highway, 3 U-turn; 264 frames, about 22 s at 12 FPS, 7 cameras) from a held-out split of the X-World training distribution; actions are replayed from recorded trajectories; metrics are PSNR, SSIM and LPIPS against the same model's dense rollout. No closed-loop driving score and no long-tail or out-of-distribution scenes (night-time, adverse weather, aggressive driving and longer horizons are named as untested in section 5). Scenario type did not change the skip rate (71.3-71.6%), so this test set shows no heterogeneity in compute need and does not help our benchmark choice.",
+  "code_url": "https://x-cache-1.github.io/ (project page; no code repository is stated in the paper)",
+  "weights_url": "not stated",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2604.20289.md"
+}

@@ -1,0 +1,69 @@
+{
+ "id": "2611.25595",
+ "title": "LoopedWAM: Looped World Action Models for Elastic Inference",
+ "authors": "Anh Dao, Xinxin Liu, Hang Yu, Jeffrey A Chan Santiago, Yuzhang Shang (University of Central Florida)",
+ "date": "2026-11-24 (v3; v1 published 2026-11-19 per arXiv API)",
+ "venue": "arXiv preprint (unreviewed); no venue in the paper, arXiv API has no comment or journal_ref (checked 2026-12-09)",
+ "peer_reviewed": false,
+ "read_extent": "Full main text (Sec. 1-5) and all appendices A-E (re-evaluated baselines, elastic results B1/B2, per-suite ablations C1-C3, RoboTwin-10 D1, per-task tables E1-E3); reference list only skimmed. The paper has no limitations section. Code and HF repos checked via metadata API only; no weights downloaded or run.",
+ "tldr": "A 0.58B Fast-WAM-style two-expert WAM (from Wan2.1-T2V-1.3B) whose experts store 3+6+3 blocks and loop the 6-block core (K=4 gives 30 layers). Video and action loop counts are decoupled, and late alignment lets action loop r read the cached video K/V of loop max(1, Kv-Ka+r). Elastic self-distillation trains one checkpoint (LoopedWAM-E) for Ka in {1,2,4} x N in {2,5,10}, giving LIBERO 95.2-96.2% at 24.7-86.2 ms on an H100. The operating point is chosen by hand per deployment; there is no per-state rule.",
+ "loop_levels": "L4: weight-tied core loops (video Kv=4 fixed for -E; action Ka in {1,2,4}). L1: N Euler flow-matching steps of the action expert (2/5/10), no video denoising at test time. No L2 (video K/V cached only within a query, run again every query). L3: chunk of H=32 actions, the executed prefix Hx is not reported, and the replan interval is not varied.",
+ "compute_decider": "Fixed (Ka, N) chosen by hand per deployment from the 9 trained settings; the decision costs nothing. There is no halting, confidence or per-state rule. Latency follows 19.8 + 0.223*c ms with c = N(6+6Ka) action-block calls (Fig. 3c).",
+ "key_numbers": [
+  {
+   "claim": "0.58B policy params (479.2M video + 105.3M action); P/C/E = 3/6/3 blocks from Wan2.1 blocks 1-3/10-15/28-30; K=4 gives 30 layers; default N=10, 300 action-block calls, H=32",
+   "where": "Sec. 4.1"
+  },
+  {
+   "claim": "LoopedWAM-E nine settings: LIBERO 95.18-96.22% at 24.7-86.2 ms per query (H100, batch 1), 6,000 episodes per setting; teacher 96.10% at 91.8 ms",
+   "where": "Table 5"
+  },
+  {
+   "claim": "RoboTwin 2.0 nine settings 89.3 (1,2) to 91.5 (4,2); RoboCasa-GR1 43.2 (1,2) to 53.5 (4,5); teacher 91.9 / 52.2",
+   "where": "Table 6"
+  },
+  {
+   "claim": "Latency = 19.8 + 0.223*c ms, c = N(6+6Ka), R^2 = 0.999 over nine settings; extra step costs 2.90/4.04/6.63 ms at Ka=1/2/4",
+   "where": "Fig. 3c, Sec. 4.4"
+  },
+  {
+   "claim": "Fixed 4/4 model run at Ka=1/2/3/5/6 (N=10): 12.30/55.57/89.47/94.60/89.20% vs 94.92 at Ka=4; elastic student 93.68/93.83/94.15/95.03/94.78 (shorter schedule)",
+   "where": "Table B2, Fig. 3a"
+  },
+  {
+   "claim": "Undistilled LoopedWAM at N=2: 95.3% LIBERO, 35.0 ms; Fast-WAM at N=2: 96.0%, 37.1 ms; Fast-WAM N=10: 96.6%, 107.5 ms, 15.25 GB vs LoopedWAM 2.05 GB",
+   "where": "Table 4"
+  },
+  {
+   "claim": "At 60 action-block calls, (Ka,N)=(4,2) beats (1,5) by 0.4/2.1/5.0 points on LIBERO/RoboTwin/RoboCasa-GR1",
+   "where": "Sec. 4.4"
+  },
+  {
+   "claim": "Specialist distilled only for (1,2) vs elastic checkpoint: -0.6 points (95% CI -1.3 to +0.1)",
+   "where": "Sec. 4.4, Table B1"
+  },
+  {
+   "claim": "Loop allocation (shorter schedule, LIBERO / RoboTwin-10): Dense-12 90.0/77.3, 1/4 91.7/79.6, 4/1 94.0/81.0, 4/4 94.9/81.4, Dense-30 95.6/83.6; KV-mix +0.45 points at 5% more latency",
+   "where": "Table 7a, Table C1"
+  },
+  {
+   "claim": "Real PiPER arm, 80 trials per method: Fast-WAM 57/80 (150 ms, 12.7 GB), LoopedWAM 57/80 (160 ms, 3.7 GB), -E (4,2) 55/80 (58 ms), (2,2) 54/80 (46 ms) on an RTX PRO 6000; 19 of LoopedWAM's 23 failures in the final contact phase",
+   "where": "Table 9, Sec. 4.6"
+  },
+  {
+   "claim": "Repeated latency measurements of the same computation differ by up to 15%",
+   "where": "Sec. 4.3"
+  }
+ ],
+ "q1": "Already done: one checkpoint with nine compute budgets, set by hand. Not done: any per-state, per-chunk or confidence-based choice; no oracle or per-state headroom analysis. Fixed-setting range is only ~1 point on LIBERO and 2.2 on RoboTwin, but up to ~10 on RoboCasa-GR1 (Ka=1 loses 4.8-9.0 points), so RoboCasa-GR1 / LIBERO-Long are where a decider could matter. A 0.1 s Jev call exceeds a whole H100 query (24.7-86.2 ms). Against the near-lossless (4,2) setting the maximum per-chunk saving is 8.5 ms (33.2 to 24.7), so Jev would have to decide per episode or segment or run asynchronously; a cheap probe on the full-depth video K/V is the obvious internal alternative. Controls it forces: best fixed setting per benchmark, (4,2), random per-chunk Ka at matched mean compute, and the learned exit gate of Looped-WAM (2611.36219).",
+ "q2": "Late alignment (Eq. 3) is a parameter-free reuse rule: fewer action loops read the deepest cached video K/V; a learned KV-mix over all video loops adds +0.45 points (within noise) at 5% more latency (Table C1). Video K/V is cached only within a query; the video expert runs again every query, so reusing K/V across queries or skipping action loops by similarity is open, with savings bounded by the 19.8 ms per-query floor (encoding, video expert, I/O).",
+ "q3": "Elastic self-distillation is gradient-based (the whole action expert is trained, plus a zero-initialised 0.4M step-condition MLP), so no gradient-free rewrite is done. It sets the bar: a closed-form or LLM-written rewrite of the released fixed LoopedWAM must undo the collapse at Ka=1-2 (12.3% / 55.6% on the shorter-schedule model) and come close to the released LoopedWAM-E (93.7-95.2 at low budgets). The fixed full-schedule checkpoint is released, so the collapse can be re-measured on it.",
+ "threat": 2,
+ "threat_why": "It is the closest testbed to our project title: a weight-tied looped WAM with one checkpoint spanning action-loop and step budgets, plus a K/V reuse rule for skipped action loops (late alignment). It does not do Q1 (the budget is set by hand per deployment, with no per-state or external decider), does Q2 only as a fixed parameter-free alignment rather than a skip decision, and does not do Q3 (its fix is gradient-based distillation). Its elastic checkpoint is the baseline any Q1/Q3 result on it must beat.",
+ "lasting": "A competitive 0.58B weight-tied WAM with released small checkpoints is likely to become a standard testbed. Most of the speedup comes from cutting to 2 sampling steps, which Fast-WAM also tolerates (96.0% at N=2), and the loop dimension matters mainly on RoboCasa-GR1; LIBERO is saturated (all nine settings within 1 point).",
+ "caveats": "No training seeds reported (apparently one run per configuration); latency repeat variation up to 15%; paired permutation tests unadjusted; RoboCasa-GR1 50 rollouts per task (about +/-2.8 points on the 1,200-episode average); the 12.3% collapse is from the shorter-schedule model, not the released one; RoboTwin and RoboCasa baselines copied from other papers (LIBERO baselines re-evaluated, 0.3-1.4 points below reported); -E peak memory includes memory retained from earlier timed settings; executed chunk length Hx and training hyperparameters not reported; no per-state or oracle analysis; no limitations section. Checkpoint availability checked only via HF metadata API (LoopedWAM and LoopedWAM-E for libero, robocasa_gr1, robotwin50); not downloaded or run. Correction to project facts: RoboCasa-GR1 top for -E is 53.5 at (4,5), not 52.4.",
+ "benchmark_notes": "LIBERO (4 suites, 6,000 episodes per model, 3 eval seeds), RoboTwin 2.0 (50 tasks, 100 episodes per task clean + randomized), RoboCasa-GR1 (24 tasks, 50 rollouts), RoboTwin-10 for ablations (2,000 episodes, +/-1.7-1.8 points CI), real AgileX PiPER (4 tasks x 20 trials). Depth sensitivity is concentrated in LIBERO-Long, RoboCasa-GR1 and contact-rich RoboTwin tasks (open_microwave ranges 45.0-77.5 across fixed models, Table D1). LIBERO and RoboCasa run on MuJoCo (server01 OSMesa); RoboTwin needs server03.",
+ "code_url": "https://github.com/anhdao69/LoopedWAM",
+ "weights_url": "https://huggingface.co/anhdao69/LoopedWAM",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2611.25595.md"
+}

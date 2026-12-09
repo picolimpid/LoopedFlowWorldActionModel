@@ -1,0 +1,77 @@
+{
+  "id": "2612.02072",
+  "title": "CliffStop: How many steps do WAMs need?",
+  "authors": "Hepeng Fan, Xifeng Xue, Yue Ma, Guolei Sun, Haotong Qin, Konrad Schindler, Zixiang Zhao (corresponding) (ETH Zurich; Nankai University; Tsinghua University; The Hong Kong Polytechnic University)",
+  "date": "2026-12-01 (arXiv v1, the version read)",
+  "venue": "arXiv preprint (unreviewed). The paper names no venue. The arXiv API entry (checked 2026-12-09) has no journal_ref, and its comment gives only the project page.",
+  "peer_reviewed": false,
+  "read_extent": "Read the whole 905-line pdftotext file of arXiv v1:\n- main text: Sec. 1-5, Algorithm 1, Tables 1-4, Limitations, and Figs. 1-6 as extracted text (the images were not seen; Fig. 2 values are illegible);\n- appendices A-E: selected schedules, exceedance vs. success, the CliffStop+R masks and training settings, per-task Tables S5-S7 (parsed with a short script to count per-task swings), and the Motus understanding branch.\n\nI skimmed the references and did not open the project page. I queried the arXiv API once for the venue.",
+  "tldr": "CliffStop is a training-free, offline rule that chooses one fixed denoising schedule for a released WAM: how many denoiser calls per chunk and at which noise levels.\n\n- **How it works:** it replays recorded chunks (observation plus initial noise) under candidate schedules. It scores each schedule by the fraction of chunks whose action deviation exceeds the policy's own variability (noise redraws and a fine-grid solve). It stops at the first call count where that fraction is ≤10% and one more call lowers it by ≤5 points.\n- **Results on RoboTwin 2.0:**\n  - LingBot-VA: 77 → 4 calls, 90.8 → 90.1;\n  - Motus: 10 → 3 calls, 86.9 → 86.6;\n  - Fast-WAM: 11 → 3 calls, 91.9 → 92.0.\n  \n  Denoiser speed-ups are 3.6-18.3x (whole chunk 2.4-8.7x). One call fewer costs up to 28.6 points.\n- **Placement matters:** at the same call count, the released spacing loses 1.7-6.2 points.\n- **CliffStop+R:** trains rank-32 LoRA (1.5-9 GPU-h) to repair skipped blocks. LoRA recovers block skipping (-36.0 → -0.4 on Motus) but not a removed call (-3.4 → -3.8).\n\nThere is no per-state decision, no external decider and no gradient-free edit.",
+  "loop_levels": "L1 only: video and action denoiser calls per chunk, including cache-write forwards.\n- L2 (chunked generation and its cache) and L3 (replan interval) are unchanged.\n- There are no weight-tied loops (L4). CliffStop+R does static per-call block skipping, which is a depth reduction that is not looped.\n- On Motus, the understanding branch is computed only in the first call and the later calls reuse its K/V (App. E).",
+  "compute_decider": "One fixed schedule per model, chosen offline:\n- **Signal:** the per-chunk end-effector deviation from the released-schedule reference, compared with a per-chunk tolerance τc = max(mean deviation over K=8 noise redraws, deviation of a 50-step fine-grid solve).\n- **Rule:** for each N, choose the placement with the lowest exceedance fraction. Then take the first N where p_N ≤ α=0.10 and p_N - p_{N+1} ≤ δ=0.05.\n- **Tuning:** α and δ were tuned on Motus closed-loop results. Any α in [0.045, 0.17) with δ ≥ 0.015 gives the same N.\n- **Cost:** 1-9 GPU-h of replay per model, against >200 GPU-h for one full RoboTwin 2.0 closed-loop evaluation of a candidate. The runtime decision costs nothing.\n- **Per state:** there is no per-state or learned gate and no external model.",
+  "key_numbers": [
+    {
+      "claim": "LingBot-VA: 77→4 calls, average success 90.8→90.1 (clean 91.7→91.0, randomized 89.9→89.2), denoiser speed-up 18.3x, whole-chunk speed-up 8.7x",
+      "where": "Table 2, Table 1; 50 tasks x 2 settings x 100 episodes"
+    },
+    {
+      "claim": "Motus: 10→3 calls, 86.9→86.6, denoiser speed-up 3.6x, whole chunk 3.3x",
+      "where": "Table 2"
+    },
+    {
+      "claim": "Fast-WAM: 11→3 calls, 91.9→92.0 (clean 92.6→92.8, randomized 91.2→91.1), denoiser 4.7x, whole chunk 2.4x",
+      "where": "Table 2"
+    },
+    {
+      "claim": "One call below the selected schedule: LingBot-VA -28.6 (p > 90%), Fast-WAM -23.5 (p > 90%), Motus at 2 calls -3.4 (p = 17%), Motus at 1 call -11.8 (p > 90%)",
+      "where": "Table S2, Fig. 5a"
+    },
+    {
+      "claim": "Exceedance at the selected schedule is 3.0% (LingBot-VA), 4.5% (Motus) and 0.7% (Fast-WAM); one more call changes success by at most 0.7 points",
+      "where": "Table S2, Sec. 4.3"
+    },
+    {
+      "claim": "Same call count, released spacing vs. CliffStop placement: -6.2 vs -0.3 (Motus), -4.1 vs -0.7 (LingBot-VA), -1.7 vs +0.1 (Fast-WAM); AYS placement gives -1.5, -0.7, -0.2",
+      "where": "Fig. 6, Table S2, Sec. 4.3"
+    },
+    {
+      "claim": "Selected noise levels of the action calls: LingBot-VA σ = 1, 0.1; Motus σ = 1, 0.9, 0.1 (joint video and action); Fast-WAM σ = 1, 0.3",
+      "where": "Table S1"
+    },
+    {
+      "claim": "LingBot-VA few-step comparison: Flash-WAM 85.54 at 19.0x (180 GPU-h); AnyStep 89.0 at ≈15.0x (~102 GPU-h, both estimates); CliffStop 90.1 at 18.3x (0 GPU-h); CliffStop+R 90.4 at 22.1x (1.5 GPU-h); uniform 2+2 steps: 85.4 reported, 86.7 reproduced",
+      "where": "Table 1"
+    },
+    {
+      "claim": "Motus, before vs. after low-rank adaptation: one fewer call -3.4 → -3.8; block skipping -36.0 → -0.4",
+      "where": "Table 4"
+    },
+    {
+      "claim": "CliffStop+R: whole-chunk speed-up 9.4x (LingBot-VA) and 4.0x (Motus); +29 GiB and +22 GiB GPU memory; rank 32; 201.5M and 255.6M trainable parameters; 1,700 updates; 1.5 and 9 GPU-h",
+      "where": "Sec. 4.3, Limitations, Table S4"
+    },
+    {
+      "claim": "Real AgileX ALOHA with a fine-tuned LingBot-VA, 3 tasks x 40 paired seeds: released 97/120, CliffStop 98/120. With one call fewer, 1/8 on task 1 before testing stopped for safety",
+      "where": "Table 3, Sec. 4.2"
+    },
+    {
+      "claim": "Selection cost: 1-9 GPU-h of replay per model, against >200 GPU-h for one closed-loop candidate evaluation on full RoboTwin 2.0",
+      "where": "Sec. 1, Sec. 4.1"
+    },
+    {
+      "claim": "Per-task swings, released vs. CliffStop (my count): LingBot-VA up to ±24 points (Move Stapler Pad clean 72→48, Open Microwave clean 58→82, Pick Diverse Bottles randomized 89→71), with 9 of 100 task-settings moving ≥10; maximum swing 11 on Motus and 8 on Fast-WAM",
+      "where": "Tables S5-S7"
+    }
+  ],
+  "q1": "Every per-state step controller now has to beat this per-model schedule at equal mean calls, not the released 10-77-call schedules. The headroom looks small:\n- **The cliff is global.** On LingBot-VA and Fast-WAM, removing one call pushes more than 90% of chunks past tolerance; it is not a few hard states.\n- **One opening.** Motus at 2 calls (17% of chunks exceed, -3.4 points) is the only case that leaves room for a per-chunk decider.\n- **Decision cost.** After CliffStop, the denoiser is only about 45% / 38% / 88% of the whole-chunk time for LingBot-VA / Fast-WAM / Motus. This is my arithmetic from the Table 2 speed-ups and assumes the other costs are unchanged. A decider costing about 0.1 s per decision (the stated Jev cost) could cancel the gain, and absolute latency is not reported.\n- **Labels.** The per-chunk exceedance flag (paired, noise-calibrated, offline) is a cheap label for training or scoring a decider. It measures action fidelity, not the causal effect on success (compare SGE's inverse-propensity labels).\n\nThe paper has no per-state analysis.",
+  "q2": "The paper uses only static reuse:\n- On Motus, the understanding-branch K/V is computed once per chunk and reused by the later calls.\n- LingBot-VA keeps its cache-write forward.\n\nFig. 2 (Motus, 24 observations from 4 tasks) shows that action velocities stay close to their first-call direction and magnitude, while video velocities drift. This suggests that action calls largely repeat each other. Per-state skipping and cross-call K/V reuse of the action or video streams are not tested.",
+  "q3": "CliffStop+R is the nearest work, but it does not do Q3:\n- It is gradient-trained (rank-32 LoRA, 200-256M trainable parameters, 1.5-9 GPU-h), not closed-form or LLM-written.\n- It makes calls shallower (block skipping) and does not reduce the number of calls.\n\nThe key signal for us is on Motus (Table 4): trained low-rank repair restores block skipping (-36.0 → -0.4) but not a removed denoising call (-3.4 → -3.8). A gradient-free rewrite that aims at fewer denoising steps therefore looks unpromising. Depth and loop passes (L4) look like the better target.\n\nThe per-call weight copies (W_n = W + B_n A) cost 22-29 GiB of GPU memory. A shared rewrite would avoid that.",
+  "threat": 2,
+  "threat_why": "The paper overlaps part of Q1 and part of Q3, but does neither:\n- **Q1.** It already answers 'how many denoising steps does a WAM need' with a training-free offline rule. The answer is per model, not per state, and it uses no external or Jev-style decider.\n- **Q3.** CliffStop+R already makes a WAM tolerate reduced compute through per-call low-rank weight updates. These updates are trained by gradient, act on block depth rather than loop or step count, and fail to repair a removed call.\n\nIt does not set the loop count per state, does not use a decision model, and has no gradient-free rewrite, so it is not a threat-3 paper. It sets the fixed-schedule baseline every adaptive method must beat.",
+  "lasting": "The finding that released WAMs are over-stepped and that 3-4 well-placed calls suffice agrees with 'Cache or Denoise Less?'. It is cheap to reproduce and will likely change shipped defaults. The averages rest on RoboTwin 2.0, which is near saturation for Fast-WAM (about 92%).",
+  "caveats": "- **Statistics:** each schedule has one closed-loop run and no confidence intervals or seeds. By my estimate the ±0.7-point gaps over 10,000 episodes are under about 2 SE.\n- **Thresholds:** α and δ were tuned on Motus closed-loop results.\n- **Fidelity vs. success:** the link between exceedance and success in Fig. 5b rests on five Motus schedules.\n- **Replay data:** the replay chunks ('a few hundred from about ten tasks') likely come from the evaluation tasks. The CliffStop+R training episodes cover 49-50 of the evaluation tasks, and the paper does not say whether their seeds differ from the evaluation seeds.\n- **Baselines:** the Flash-WAM and AnyStep numbers are copied from those papers, and AnyStep's cost and speed-up are estimates.\n- **Latency:** absolute latency is not reported, only speed-ups on a GH200.\n- **Fast-WAM reference:** the released Fast-WAM run in this paper gives 92.64 / 91.22 (clean / randomized), not the 91.9 / 91.8 the project cites.\n- **Real robot:** one model, three tasks.\n- **Coverage:** there are no LIBERO results and no per-state or per-phase analysis.\n- **Figures:** they were read only as extracted text.",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2612.02072.md",
+  "code_url": "not stated (project page https://happen-fan.github.io/cliffstop/ only; not opened)",
+  "weights_url": "not stated",
+  "benchmark_notes": "The paper evaluates on RoboTwin 2.0 only: 50 bimanual tasks, clean and randomized settings, 100 episodes per task and setting, paired by seed. This needs SAPIEN, so for us it means server03. One full-protocol closed-loop evaluation costs more than 200 GPU-hours, so we can afford only task subsets with paired seeds. There are no LIBERO or driving results. Real-robot results come from an AgileX ALOHA on 3 tasks."
+}

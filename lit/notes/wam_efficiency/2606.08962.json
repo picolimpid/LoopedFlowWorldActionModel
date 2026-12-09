@@ -1,0 +1,73 @@
+{
+  "id": "2606.08962",
+  "title": "C3ache: Accelerating World Action Models with Cross Inference Chunk Cache",
+  "authors": "Weisen Zhao (George Mason University), Lam Nguyen (University of Central Florida), Zhicong Lu (George Mason University, corresponding), Yuzhang Shang (University of Central Florida, corresponding)",
+  "date": "2026-06-08 (arXiv v1, the only version; this is the version read)",
+  "venue": "CoRL 2026 (poster). Not named in the paper or in the arXiv API entry (no comment, no journal_ref); confirmed by an exact title match in the project's copy of the official accepted-papers list (lit/venues/corl-2026.json: 'Accept (Poster)', OpenReview forum T3IOHvur0R). Authors not cross-checked: the list has none and OpenReview returned a 403 challenge.",
+  "peer_reviewed": true,
+  "read_extent": "Full main text of arXiv v1 (Sections 1-6, 8 pages) from the pdftotext file, Tables 1-2 and Figures 1-4; reference list skimmed. The data points of Figures 2 and 4 were recovered from the PDF's vector paths (pdftocairo SVG, calibrated on the axis ticks; the 7- and 8-step points of Figure 4 reproduce Tables 1-2 to two decimals). The paper has no appendix. The CoRL camera-ready and the OpenReview page were not read.",
+  "tldr": "Training-free, fixed-schedule cache for the flow-matching action expert of Fast-WAM: in most replan cycles the first 7 or 8 of 10 action denoising steps skip the whole block stack and add the residual stored at the same step of an earlier cycle. On LIBERO, success stays within 0.55 points of the baseline at 1.69-2.51x total speedup, even when the cache is never refreshed. On RoboTwin 2.0 it stays within about 1 point at 1.56-1.84x with 7 cached steps and falls 2.50-15.55 points with 8; without refresh that loss is concentrated in long episodes. Nothing is decided per state; the authors leave an adaptive refresh interval to future work. Accepted as a CoRL 2026 poster.",
+  "loop_levels": "L1 x L3: flow-matching steps of the action expert are skipped by reusing the same step of an earlier replan cycle. No L2 and no L4. Fast-WAM generates no video at test time; its per-chunk video pass (VAE encoding, KV prefill) is recomputed every chunk and never cached.",
+  "compute_decider": "Fixed, hand-tuned schedule with no state input and no decision cost: cache the first 7 or 8 of the 10 denoising steps, and run a full chunk every tau chunks (tau = 4 or 8) or only at episode start (tau = 0). The step range was chosen from an offline cosine-similarity plot (Figure 2) and tau from a grid {0, 4, 8} evaluated on the test tasks. No learned gate, no run-time internal signal, no external model.",
+  "key_numbers": [
+    {
+      "claim": "Setup: Fast-WAM on a Wan2.2-5B backbone, 1B action expert (hidden size 1024), 6B in total; 10 denoising steps; action horizon 32; one A100 80GB. Speedup = total wall-clock inference time over all episodes, including the never-cached VAE encoding and video prefill. Latency in ms, number of blocks and actions executed per chunk are not reported.",
+      "where": "Section 4.1"
+    },
+    {
+      "claim": "LIBERO without cache: average 96.90 (Spatial 96.40, Object 99.40, Goal 96.40, Long 95.40); 4 suites x 500 episodes, one run.",
+      "where": "Table 1; Section 3.2"
+    },
+    {
+      "claim": "LIBERO, cached steps 0-6 (7 of 10), tau 0 / 4 / 8: average 97.45 (2.10x) / 96.55 (1.69x) / 96.75 (1.86x).",
+      "where": "Table 1"
+    },
+    {
+      "claim": "LIBERO, cached steps 0-7 (8 of 10), tau 0 / 4 / 8: average 97.10 (2.51x) / 96.70 (1.82x) / 97.00 (2.13x).",
+      "where": "Table 1"
+    },
+    {
+      "claim": "RoboTwin 2.0 without cache: Clean 92.20, Random 90.60, average 91.40; 50 tasks x 20 episodes (one seed each) per setting, one run.",
+      "where": "Table 2; Section 4.1"
+    },
+    {
+      "claim": "RoboTwin 2.0, cached steps 0-6, tau 0 / 4 / 8: average 90.35 (1.84x) / 91.85 (1.56x) / 90.40 (1.71x); Clean / Random 91.00 / 89.70, 92.60 / 91.10, 90.90 / 89.90.",
+      "where": "Table 2"
+    },
+    {
+      "claim": "RoboTwin 2.0, cached steps 0-7, tau 0 / 4 / 8: average 75.85 (1.68x) / 88.90 (1.55x) / 85.25 (1.72x); Clean / Random 76.10 / 75.60, 88.60 / 89.20, 85.40 / 85.10.",
+      "where": "Table 2"
+    },
+    {
+      "claim": "RoboTwin, cached steps 0-7, tau 0, by episode length: tasks of 3-5 chunks no drop; 6-11 chunks -10.81% on average; 12 or more chunks -34%.",
+      "where": "Section 4.2"
+    },
+    {
+      "claim": "9 of 10 steps cached, tau 0 / 4 / 8: LIBERO 86.25 / 96.05 / 95.35; RoboTwin 17.05 / 62.80 / 32.20.",
+      "where": "Figure 4 (values recovered from the PDF's vector paths; not tabulated in the paper)"
+    },
+    {
+      "claim": "10 of 10 steps cached, tau 0 / 4 / 8: LIBERO 0.05 / 4.30 / 0.05; RoboTwin 0.00 / 25.90 / 8.35.",
+      "where": "Figure 4 (values recovered from the PDF's vector paths; not tabulated in the paper)"
+    },
+    {
+      "claim": "Cosine similarity between consecutive chunks at the same denoising step (LIBERO, 29,924 chunks from 2,000 episodes): residual mean 0.878 at step 0, 0.867 at step 6, 0.860 at step 7, 0.850 at step 8, 0.833 at step 9, with std rising from 0.074 to 0.101; final-block output 0.867 to 0.836; velocity 0.945 to 0.939 with std 0.044 to 0.050.",
+      "where": "Figure 2 (values recovered from the PDF's vector paths); Section 3.2"
+    },
+    {
+      "claim": "Headline claims: up to 2.5x on LIBERO with no drop in success, 1.8x on RoboTwin with a 1% loss, 1.6x on RoboTwin with no drop.",
+      "where": "Abstract; Section 4.2; Figure 1b"
+    }
+  ],
+  "q1": "Not done: there is no per-state or per-chunk decision. Section 5 says tau must be tuned by hand and names as future work a dynamic refresh interval 'based on task difficulty, the complexity of scene, and the rate of change of the physical situation', which is the slot a System One decision model would fill. It forces a baseline on us: a decision model must beat these fixed schedules at equal speedup (LIBERO 97.10 at 2.51x with no refresh; RoboTwin 91.85 at 1.56x and 90.35 at 1.84x). It also shows where a decision could pay: with 8 cached steps and no refresh, RoboTwin tasks of 3-5 chunks lose nothing while tasks of 12 or more chunks lose 34%. On LIBERO there is nothing left to decide.",
+  "q2": "Partly done. This is reuse across replan cycles: a whole action-expert pass is skipped at a denoising step and replaced by the residual stored at the same step of an earlier chunk. The schedule is fixed, so nothing decides when reuse is safe. It reuses block-stack residuals, not keys/values, and never reuses the per-chunk video pass. Its offline redundancy measure does not predict where reuse breaks: residual cosine similarity falls only from 0.867 (step 6) to 0.860 (step 7), while also caching step 7 moves RoboTwin from at most 1.05 points below the baseline to 2.50-15.55 below. Open for us: a run-time signal or external decider for when to refresh, and reuse in WAMs that do generate video at test time.",
+  "q3": "Not addressed. Weights are untouched and no closed-form correction is computed; the skipped computation is filled with a stale cached vector. Untested and relevant to us: a least-squares or low-rank predictor of the residual from the new observation or from h0; a state-independent per-step mean residual, as the control for whether the cache carries any episode-specific information; and the plain control of running only the last 2-3 denoising steps.",
+  "threat": 2,
+  "threat_why": "It already does the reuse half of Q2 on a WAM: it skips action-expert denoising passes across replan cycles with a cached residual, training-free, and it is peer-reviewed (CoRL 2026 poster) and, per the project's FGA-WAM note, the fixed baseline that FGA-WAM compares against. It makes no per-state decision (fixed step range and refresh interval), does not touch video-generation loops or key/value reuse, and edits no weights, so Q1, the 'decide when' part of Q2 and Q3 remain open. The authors name an adaptive refresh interval as future work.",
+  "lasting": "It will stay as a baseline because it needs no training and little code. The result itself is narrow: one backbone (Fast-WAM), two benchmarks of which LIBERO is saturated (every tabulated schedule within 0.55 points of the baseline), and no control showing that the cache does better than simply running 2-3 denoising steps. A one-step action head (SnapFlow is cited but not compared) would leave it little to save.",
+  "caveats": "(1) No comparison with simply running fewer denoising steps, with within-chunk caches or with distillation; the claim that it composes with within-chunk caching is not tested; only step ranges starting at step 0 are tried, so 'late steps matter more' is confounded with 'fewer fresh steps'. (2) Section 3.1 describes the observation as entering through attention to video tokens inside the blocks, which would make cached steps blind to the current observation; Section 3.3 and Figure 3 instead say h0 'carries the new observation'. The paper does not resolve this. (3) Speedup is total wall-clock inference time over all episodes, so it mixes per-chunk saving with episode length: on RoboTwin, steps 0-7 at tau 0 skip more than steps 0-6 yet give 1.68x against 1.84x; my inference is that failed episodes run longer. No latency in ms and no time breakdown are given. (4) One run per configuration and no confidence intervals; my binomial estimate of the standard error of a difference between two averages is about 0.55 points on LIBERO and 0.89 on RoboTwin (2,000 episodes each), so all LIBERO changes and the RoboTwin changes near 1 point are within noise. (5) Its reproduced Fast-WAM baseline (LIBERO 96.90; RoboTwin 92.20 / 90.60) differs from the figures in the project's Fast-WAM note (97.6; 91.88 / 91.78) by about as much as most reported changes. (6) The venue is confirmed by title match only, and the text read is the June preprint; the camera-ready may differ. (7) Figure 2 and Figure 4 values come from the PDF's vector paths, not from tables. (8) The scout's remark that C3ache is as good as FGA-WAM's adaptive gate on non-autoregressive WAMs comes from the FGA-WAM paper and cannot be checked from this one. (9) The cosine-similarity analysis uses LIBERO only.",
+  "benchmark_notes": "LIBERO (4 suites x 500 episodes) does not separate caching schedules: all six tabulated configurations are within 0.55 points of the baseline, and 9 of 10 cached steps with refresh still gives 95.35-96.05. RoboTwin 2.0 (50 tasks, Clean and Random, 20 episodes per task and setting) does: +0.45 to -1.05 with 7 cached steps, -2.50 to -15.55 with 8. The loss follows episode length (3-5 chunks: no drop; 12 or more chunks: -34% at tau 0), not visual randomisation (Clean and Random fall by similar amounts). No driving and no out-of-distribution benchmark.",
+  "code_url": "not stated",
+  "weights_url": "not stated",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2606.08962.md"
+}

@@ -1,0 +1,93 @@
+{
+  "id": "2602.15922",
+  "title": "World Action Models are Zero-shot Policies",
+  "authors": "Seonghyeon Ye, Yunhao Ge, Kaiyuan Zheng, Shenyuan Gao, Sihyun Yu, George Kurian, Suneel Indupuru, You Liang Tan, ..., Yuke Zhu, Linxi \"Jim\" Fan, Joel Jang (36 authors; NVIDIA is the only affiliation printed; project leads Ye, Zhu, Fan, Jang)",
+  "date": "2026-02-17",
+  "venue": "CoRL 2026, Accept (Oral). Confirmed by an exact title match in the project's local copy of the CoRL 2026 accepted-papers list (lit/venues/corl-2026.json, source https://www.corl.org/program/accepted-papers; session 'Oral O2 World models and temporal representations'; OpenReview forum id Bshs9HDDiu). That list has no author field, so the match is by title only. The PDF (arXiv v1) names no venue, and the arXiv API entry (checked 2026-12-09) has only v1, the comment 'Project page: https://dreamzero0.github.io/' and no journal_ref.",
+  "peer_reviewed": true,
+  "read_extent": "pdftotext file of arXiv v1 (2371 lines, 36 pages). Read in full: main text sections 1-7; appendices A (other world-model families), B (bidirectional vs autoregressive), C (model and training details, Algorithms 1-2), D (real-time execution details), E (data collection) and H (failure cases). Appendices F-G: text read, task-prompt tables 5-7 skimmed. Reference list (92 entries) only glanced at. Figures are not in the text file: bar values of Figs. 8-10 come from the labels pdftotext kept, and I checked them against the averages quoted in the text. Not read: project website, GitHub repository, the camera-ready CoRL version.",
+  "tldr": "DreamZero fully fine-tunes the Wan2.1-I2V-14B-480P video diffusion model into an autoregressive world action model that denoises future video latents and a 48-step action chunk jointly, and after every executed chunk replaces the predicted frames in its KV cache with real observations. On real AgiBot G1 robots it reports more than twice the task progress of GR00T N1.6 and pi-0.5 in unseen environments and on unseen tasks (smaller margins on DROID-Franka). For this project the relevant part is the latency work: 16 denoising steps are cut to 4 DiT evaluations on average by a training-free rule that reuses the previous velocity when successive velocity predictions are nearly parallel, and to 1 step by retraining with a decoupled noise schedule (DreamZero-Flash). Going from 4 steps to 1 without retraining costs 31 points of task progress on the one task tested (83 to 52); the retrained model gets 74.",
+  "loop_levels": "L1: yes. 16 joint flow-matching steps for video and action together (Flow UniPC scheduler), each with two forward passes for classifier-free guidance (run on two GPUs); 'DiT caching' reduces this to 4 DiT evaluations on average; DreamZero-Flash runs 1 step. L2: yes. Autoregressive over chunks of K = 2 latent frames, at most M = 4 chunks (8 latent frames = 33 raw frames = 6.6 s) held in a KV cache; after each chunk one clean pass without action or state writes the real observation into the cache and the predicted video latents are discarded; autoregressive inference is 3-4x faster than the bidirectional variant. L3: yes, asynchronous. A chunk is 48 actions at 30 Hz on AgiBot (24 at 15 Hz on DROID), i.e. 1.6 s; the controller executes the newest chunk while inference runs on the newest observation, so the replan period equals the inference latency (about 5.7 s naive, about 350 ms at 4 steps, about 150 ms at 1 step; target below about 200 ms). L4: no weight-tied blocks.",
+  "compute_decider": "A fixed step count N plus one training-free internal signal. During denoising the model tracks the cosine similarity between successive velocity predictions; when it exceeds a preset threshold (tau in App. D.1, epsilon in Algorithm 2; value not reported) the DiT forward pass is skipped 'for a window of a few steps' (window not reported) and the cached velocity is reused. The decision costs one cosine similarity of tensors that already exist. There is no learned gate, no external model and no use of task state, and the number of evaluations per state or task phase is not reported. The replan rate is not decided either: it follows from the latency. The one-step regime is obtained by retraining (Flash), not by a decision.",
+  "key_numbers": [
+    {
+      "claim": "Naive inference takes about 5.7 s per action chunk on a single GPU (16 diffusion steps, 14B DiT, sequential execution)",
+      "where": "Sec. 3.2.1"
+    },
+    {
+      "claim": "Cumulative speedup on H100 / GB200: baseline 1x / 1.1x; + CFG parallelism on two GPUs 1.9x / 1.8x; + DiT caching 5.5x / 5.4x; + torch.compile and CUDA Graphs 8.9x / 10.9x; + kernel and scheduler optimizations 9.6x / 14.8x; + NVFP4 quantization not applicable / 16.6x; + DreamZero-Flash not applicable / 38x",
+      "where": "Table 1"
+    },
+    {
+      "claim": "CFG parallelism on two GPUs reduces per-step latency by 47%",
+      "where": "Sec. 3.2.3"
+    },
+    {
+      "claim": "DiT caching (reuse the cached velocity when the cosine similarity of successive velocities exceeds a threshold) reduces the DiT steps from 16 to 4 on average 'with minimal quality loss on action prediction'; no task-level ablation is given",
+      "where": "Sec. 3.2.3, App. D.1, Algorithm 2"
+    },
+    {
+      "claim": "Table bussing, task progress +/- standard error: DreamZero with 4 denoising steps 83% +/- 6.1% at 350 ms; DreamZero with 1 step 52% +/- 10.2% at 150 ms (2.33x); DreamZero-Flash with 1 step 74% +/- 10.1% at 150 ms (2.33x). n is not stated for this table (post-training protocol: 10 rollouts per task, Sec. 4.2)",
+      "where": "Table 3"
+    },
+    {
+      "claim": "Flash training: t_video = 1 - eta with eta ~ Beta(7, 1), so E[t_video] = 0.125 against 0.5 in the coupled setting (t = 1 is clean); t_action ~ U(0, 1); applied as the final training stage after the main training",
+      "where": "Sec. 3.2.5, App. D.3"
+    },
+    {
+      "claim": "Final speed about 150 ms per chunk (about 7 Hz) on two GB200; target latency below about 200 ms; the authors say current VLAs run at over 20 Hz on consumer GPUs",
+      "where": "Sec. 3.2.2, 3.2.6, 6"
+    },
+    {
+      "claim": "Action chunk: 48 actions at 30 Hz (AgiBot) or 24 at 15 Hz (DROID), 1.6 s per chunk; video sampled at 5 FPS; chunk K = 2 latent frames; M = 4 chunks; maximum context 8 latent frames = 33 raw frames = 6.6 s",
+      "where": "Sec. 3.2.2, App. C"
+    },
+    {
+      "claim": "Autoregressive inference is 3-4x faster than the bidirectional variant because of KV caching, at equal task progress (50% +/- 6.3% against 50% +/- 14.4% on PnP-Easy)",
+      "where": "Sec. 5.2, Table 4"
+    },
+    {
+      "claim": "Generating only actions (no video) gives minimal speed gain at 14B scale: 'the number of diffusion steps and the number of DiT blocks dominate latency'",
+      "where": "footnote 3"
+    },
+    {
+      "claim": "AgiBot G1, seen tasks in unseen environments, average task progress: DreamZero 62.2% against 27.4% for the best pretrained VLA; VLAs trained from scratch near zero. DreamZero by group: PnP-Easy 93.8, PnP-Hard 48.4, Contact-Rich 49.0 (bar labels). 10 tasks x 8 rollouts = 80 rollouts per checkpoint",
+      "where": "Fig. 8, Sec. 4.1, Sec. 5.1"
+    },
+    {
+      "claim": "AgiBot G1, 10 unseen tasks x 8 rollouts: DreamZero 39.5% average task progress against 16.3% for pretrained VLAs and under 1% for VLAs trained from scratch; best tasks Remove Hat 85.7% and Shake Hands 59.2%",
+      "where": "Fig. 9, Sec. 5.1"
+    },
+    {
+      "claim": "DROID-Franka, 20 unseen-verb tasks x 2 rollouts: DreamZero 49% task progress and 22.5% success; GR00T N1.6 31% and 12.5%; pi-0.5 33% and 7.5%",
+      "where": "Sec. 5.1, Fig. 9, Sec. 4.1"
+    },
+    {
+      "claim": "Post-training on shirt folding, fruit packing and table bussing (10 rollouts per task): DreamZero average 90.5 against 79.8 for pretrained pi-0.5 (bar labels; mapping checked by averaging); DreamZero table bussing 83",
+      "where": "Fig. 10, Sec. 4.2"
+    },
+    {
+      "claim": "Video-only cross-embodiment data, 9 unseen tasks: task progress 38.3% +/- 7.6% rises to 54.3% +/- 10.4% with 12 min of human video and to 55.4% +/- 9.5% with 20 min of YAM robot video",
+      "where": "Table 2, Sec. 5.1"
+    },
+    {
+      "claim": "Ablations on PnP-Easy (50K steps, batch size 32): 14B 50% +/- 6.3% against 5B 21% +/- 4.2%; diverse data 50% against repetitive data 33% +/- 4.2%; size-matched VLAs 0%",
+      "where": "Table 4"
+    },
+    {
+      "claim": "Training: 100K steps at global batch size 128 on about 500 h of AgiBot G1 teleoperation (7,193 episodes, 22 environments) or on DROID; all DiT blocks updated, text encoder, image encoder and VAE frozen; LoRA 'led to suboptimal results'",
+      "where": "Sec. 4.1, Fig. 6, footnote 7"
+    }
+  ],
+  "q1": "Not done. Nothing decides how many loops a state needs: N is fixed and the only adaptivity is the velocity-cosine cache, whose per-state behaviour is not reported. Calibration for Q1 on this model: (a) on the standard checkpoint 1 step gives 52% against 83% at 4 steps on table bussing (Table 3), a 31-point gap that a per-state step allocator could in principle close at lower mean cost, but there is no per-phase or per-state breakdown showing that some states need fewer steps; (b) after Flash retraining the gap is 9 points (74 against 83), within noise, so on a Flash checkpoint adaptive step counts have little left to win on this task; (c) decision cost: from Table 3, (350 - 150) / 3 is about 67 ms per extra step on two GB200 (my arithmetic), so a 0.1 s decision call costs about 1.5 steps there, while on one unoptimized GPU a 16-step chunk takes about 5.7 s and the call is negligible; (d) the system is asynchronous, so fewer steps also means more frequent replans, and an experiment on step allocation has to hold the replan interval fixed to separate the two. Baselines this forces on us: a fixed-N sweep, the velocity-cosine cache swept over its threshold at matched mean DiT evaluations, and a Flash-style retrained one-step model. The authors attribute most failures to wrong generated video that the actions then follow (Sec. 5.1 and App. H, two examples, qualitative); that suggests, without testing it, that plan quality is what a decision model would have to predict.",
+  "q2": "Partly done, at the denoising-step level only. DiT caching skips a DiT pass when successive velocity predictions are nearly parallel and reuses the cached velocity for a few steps: 16 steps become 4 evaluations on average, and Table 1 moves from 1.9x to 5.5x (H100) and from 1.8x to 5.4x (GB200), about 2.9-3.0x from caching alone (my division). There is no task-level ablation of the cache and no threshold or window value, and Sec. 3.2.6 names caching and quantization as the only optimizations that are not mathematically equivalent to the baseline. The paper cites TeaCache and TaylorSeer as earlier training-free caches. Left open: (a) reuse across replans: every call starts from fresh Gaussian noise and discards the predicted video latents (Algorithm 2), although a 1.6 s chunk is replaced after 150-350 ms, so roughly 80-90% of each imagined chunk is superseded by the next one (my arithmetic) and consecutive calls are highly redundant; (b) the per-chunk pass that refreshes the KV cache with the real observation, which in the one-step regime is a large share of the DiT passes per chunk (my inference; the paper does not say whether the 150 ms includes it); (c) any learned or external trigger and any K/V-based signal: the trigger here is the similarity of output velocities. Footnote 3 says that not generating video saves little at 14B scale because steps and blocks dominate, so savings have to come from skipping whole passes or blocks; this agrees with FGA-WAM's Table 1 as recorded in the project notes.",
+  "q3": "Not done: the paper's route to fewer loops is gradient training. DreamZero-Flash is a final training stage with a decoupled noise schedule (video timesteps from 1 - Beta(7, 1), mean 0.125, i.e. mostly noise; action timesteps uniform) so that actions can be denoised in one step while the video is still noisy. It recovers 22 of the 31 points lost at one step (52 to 74, against 83 at 4 steps; Table 3). Its training cost (steps, data) is not reported. The paper's explanation of the one-step failure is specific: a train-test mismatch, because coupled training always shows the action tokens a video at their own noise level, while one-step inference asks for clean actions next to nearly pure-noise video. That gives a gradient-free rewrite a defined target (make the action read-out tolerate video tokens at high noise) and a yardstick: one-step task progress of the standard checkpoint, between the naive 52 and Flash's 74. Other weight changes in the paper: post-training NVFP4 quantization of weights and activations, with QKV projections and softmax kept in FP8 because they are 'sensitive' (App. D.2), which fits our finding that K/V are the fragile part; and LoRA 'led to suboptimal results' for the main training (footnote 7), a weak warning about low-rank updates on this backbone.",
+  "threat": 2,
+  "threat_why": "It overlaps Q2 in its simplest form: a training-free rule already skips denoising passes that would repeat the previous one (velocity cosine similarity, 16 steps to 4 evaluations on average) inside a 14B WAM. It does not skip across replan cycles, uses no K/V signal and no learned or external decision, and gives no task-level evidence for the rule. Q3's goal (tolerate one step) is reached by retraining (Flash), not by a gradient-free rewrite, so it is the reference to beat rather than prior art for the method. Q1 is not addressed: nothing decides the number of loops per state.",
+  "lasting": "The headline generalization result rests on in-house real-robot evaluation (80 rollouts per checkpoint, partial-credit scoring, the authors' own data, baselines mostly retrained by the authors), which outsiders cannot rerun; the DROID part and the released code make it more checkable, and it is not tied to a saturating simulation benchmark. For this project the parts likely to last are the latency accounting (steps and blocks dominate, video output is nearly free), velocity-cosine step caching and decoupled-noise retraining as default accelerations, and asynchronous replanning. The step-count evidence is one task with standard errors of 6-10 points. A cheap alternative may explain much of the test-time behaviour: by Algorithm 2, one-step Flash predicts actions in a single pass in which the video tokens are pure noise, which is close to the no-imagination test-time setting that Fast-WAM and FAR report as sufficient.",
+  "caveats": "(1) Table 3 is a single task (table bussing) and gives no n. From the reported standard errors, Flash against naive one-step is 22 points with a combined standard error of about 14 (about 1.5 SE), and Flash against 4 steps is 9 points with about 12 (within noise); this is my calculation and assumes independent runs. The introduction's '38x inference speedup without degrading performance' is therefore not established; Sec. 3.2.5 itself says 'minimal performance loss'. (2) Under asynchronous execution a one-step model also replans about 2.33x as often, so Table 3 confounds per-chunk quality with replan rate. (3) It is unclear whether '4 denoising steps' in Table 3 means a 4-step schedule or the 16-step schedule with caching (4 evaluations on average); 5.7 s / 16.6 is about 343 ms, which matches the cached and quantized row of Table 1 (my arithmetic). (4) The inference configuration behind the main results (Figs. 8-10) is not stated; table bussing in Fig. 10 (83) equals the 4-step row of Table 3. (5) No task-level ablation of DiT caching or of quantization. The cache threshold, the reuse window, the guidance scale, the DiT depth, the token count, GPU memory and the cost of Flash training are not reported, and Algorithm 2 compares v_prev with an undefined v_last. (6) How 7 Hz asynchronous replanning maps onto a KV cache trained on 1.6 s chunks at 5 FPS is not explained. (7) Latencies are for two GB200 (one per guidance branch) with NVFP4 on 'Blackwell (SM100)'; whether that path runs on our RTX PRO 6000 Blackwell cards is not stated. The project's FGA-WAM note records 3,956 ms per DreamZero call from that paper's Fig. 1. (8) Evaluation is partial-credit task progress on the authors' robots (who scores it is not stated), and Table 2's caption cites a 'Table 9' that is not in this version. (9) The venue is confirmed by exact title match only: the local CoRL list has no authors, and OpenReview answered an automated author check with a 403 challenge. I read arXiv v1, not the camera-ready.",
+  "benchmark_notes": "All reported results are on real robots: AgiBot G1 (10 seen and 10 unseen tasks, 8 rollouts each across 4 robots, unseen environments and objects), DROID-Franka (20 seen and 20 unseen-verb tasks, 2 rollouts each, scored 0 to 1), three post-training tasks (10 rollouts each) and a qualitative YAM few-shot study. No LIBERO, RoboTwin or driving results. Difficulty is heterogeneous: DreamZero's seen-task progress is 93.8 on PnP-Easy, 48.4 on PnP-Hard and 49.0 on Contact-Rich (Fig. 8), and unseen tasks range from 85.7% (Remove Hat) downwards (Fig. 9), but no result is broken down by step count. The paper says weights, inference code and code for RoboArena (real), PolaRiS (DROID-sim) and Genie Sim 3.0 (100 simulated tasks) are released, and reports no simulation numbers (only 'non-trivial performance' on Genie Sim 3.0, footnote 1). For us PolaRiS with the DROID checkpoint would be the inference-only testbed, at about 5.7 s per 16-step chunk on one GPU before optimizations (Sec. 3.2.1); the 14B against 5B ablation (50% against 21%, Table 4) argues against substituting a smaller backbone.",
+  "code_url": "https://github.com/dreamzero0/dreamzero (Sec. 1 and footnote 6); project page https://dreamzero0.github.io",
+  "weights_url": "https://github.com/dreamzero0/dreamzero (the paper says model weights and the DROID checkpoint are open-sourced there; no model-hub URL is given, and whether the Flash or AgiBot checkpoints are included is not stated)",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_core/2602.15922.md"
+}

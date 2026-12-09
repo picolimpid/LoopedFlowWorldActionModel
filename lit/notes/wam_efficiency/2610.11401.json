@@ -1,0 +1,69 @@
+{
+  "id": "2610.11401",
+  "title": "WAM-Cache: Staleness-Bounded KV Reuse for Efficient World Action Models",
+  "authors": "Kai Ding (Zhejiang University), Yang He (IAIC, Agency for Science, Technology and Research, Singapore), Ruijie Quan (Zhejiang University), Yi Yang (Zhejiang University)",
+  "date": "2026-10-08 (arXiv v1, the only version per the arXiv API; this is the version read)",
+  "venue": "arXiv preprint (unreviewed). The page header says 'Preprint'. The arXiv API entry has the comment '19 pages, 5 figures, 7 tables. Project page: https://dingkai0302.github.io/wam-cache/' and no journal_ref.",
+  "peer_reviewed": false,
+  "read_extent": "Full text from lit/txt/2610.11401.txt (1186 lines): main text Sections 1-6 with Tables 1-4 and the extracted text of Figures 1-4, plus all appendices A-E (Algorithm 1, cost analysis and the recompute-ratio bound, implementation details and baseline adaptation, the denoising-step sweep and prefill FLOPs share in Tables 5-7, the real-robot setup). Reference list skimmed. Figure images were not seen (text extraction only), so Figure 4 sweep values are known only from the prose. The project page was not opened. Venue checked in the page header and once in the arXiv API.",
+  "tldr": "Fast-WAM uses no test-time video generation, so each replan chunk costs one prefill of the Wan2.2-5B video DiT. WAM-Cache is a training-free cache for that prefill: it keeps per-token, per-layer K/V across chunks and recomputes only the union of three sets. These are the tokens the action expert attended to most in the previous chunk, a small set of tokens whose patch embedding moved most since their last refresh, and every token reused G=2 chunks in a row. On RoboTwin 2.0 it cuts prefill FLOPs by 41.6% at -1.8 points (88.36 vs 90.16 clean). Refreshing by change fails even with an oracle of the true K/V drift (65.34), and random refresh at the same ratio collapses (26.88). On LIBERO it saves 32.3% at -0.65 points. Budgets are global and fixed, and stale K/V is never corrected.",
+  "loop_levels": "L3 only, as cross-chunk K/V reuse of the observation prefill (structurally like an L2 cache, but over a changing observation). L1 is held fixed: N=2 action-denoising steps by default, with N=10 in App. D, and Table 5 sweeps N in {1,2,5,10} for the dense model only. Fast-WAM has no video denoising at test time, and there is no L4. A chunk executes 24 actions on RoboTwin and 10 on LIBERO before replanning (App. C), and the replan interval is not varied.",
+  "compute_decider": "A per-token rule with global, hand-set budgets and no learned component and no external model. R_t = TopK(latent surprise, b_s) ∪ TopK(action-expert cross-attention mass from the previous chunk's first denoising step, averaged over layers and queries, b_a) ∪ {tokens with age g_i >= G}. Settings: (b_a,b_s)=(0.4,0.1) or (0.6,0.1) on clean RoboTwin, (0.4,0.2) or (0.4,0.3) randomized, (0.5,0.1) or (0.6,0.1) on LIBERO, and G=2 everywhere, chosen by sweeps on clean RoboTwin itself (Fig. 4). The per-chunk amount of compute is therefore nearly fixed: rho_t <= b_s+b_a from the content signals, and the time-averaged ratio is at most b_s+b_a+1/(G+1) (Eq. 9, App. B). Only which tokens are refreshed depends on the state. Decision cost is O(Sv d) for surprise, O(La Sa Sv) to aggregate attention maps already computed, and O(Sv log Sv) for top-k, reported as not visible in CUDA latency (App. B). Absolute latency in ms is not reported.",
+  "key_numbers": [
+    {
+      "claim": "Setup: Fast-WAM (Wan2.2-5B video DiT plus a 1B action-expert DiT in a Mixture-of-Transformer), bfloat16, one NVIDIA RTX PRO 6000 Blackwell. Sv=120 visual tokens on RoboTwin (three cameras, a 384x320 frame) and 98 on LIBERO (224x448). N=2 action steps by default.",
+      "where": "Section 5.1, Appendix C"
+    },
+    {
+      "claim": "RoboTwin 2.0, 50 tasks x 100 episodes per condition. Dense prefill: 90.16 clean, 89.66 randomized (1.053 TFLOPs). WAM-Cache: 88.36 (-1.8) at -41.6% prefill FLOPs clean; 88.32 (-1.3) at -39.3% randomized. Larger budget: 90.08 (-0.1) at -28.2%, and 89.56 (-0.1) at -37.0%.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "Baselines at matched FLOPs, clean / randomized RoboTwin: VLA-Cache 86.16 / 84.26, ToMe 77.92 / 74.14, FastV 62.72 / 60.18, Eventful 52.94 / 51.36.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "Refresh-rule ablation, clean RoboTwin, content budget 0.5, G=2 (SR, mean recompute ratio): random 26.88 (0.571), pixel difference 60.40 (0.625), oracle K/V drift 65.34 (0.599), surprise only 60.62 (0.615), action attention only 81.46 (0.643), attention plus surprise 88.36 (0.584).",
+      "where": "Table 3, Section 5.3"
+    },
+    {
+      "claim": "Without the age bound: surprise only 53.1 (-37.0) and attention plus surprise 80.7 (-9.5). Adding G=2 gives 88.36 (-1.8) at -41.6% FLOPs. Going from G=1 to G=2 saves 10.2 points of FLOPs for 0.6 points of success. Success saturates at b_a=0.4.",
+      "where": "Figure 2, Sections 4.2-4.4 and 5.3, Figure 4"
+    },
+    {
+      "claim": "LIBERO, 50 episodes per task (500 per suite). Dense average 96.50 (Spatial 96.80, Object 99.40, Goal 96.00, Long 93.80; 0.859 TFLOPs). WAM-Cache: 95.85 at -32.3% (Long 90.40), and 96.50 at -26.1%. VLA-Cache 94.85, Eventful 93.65, ToMe 91.95, FastV 78.80.",
+      "where": "Table 2"
+    },
+    {
+      "claim": "Prefill CUDA-latency speedup under CUDA-graph replay, clean: 1.23x, 1.47x and 1.67x at Sv=120, 480 and 1080 (bound 1.71x). Randomized: 1.58x at 1080, and the figure labels read 1.16x and 1.42x at 120 and 480. The larger Sv values replay the refresh ratios measured at 120, with no checkpoint. Absolute ms and end-to-end latency are not reported.",
+      "where": "Figure 3, Section 5.2"
+    },
+    {
+      "claim": "Per-chunk FLOPs at Sv=120: prefill 1.053 T, action expert 0.104 T per step (0.209 at N=2, 1.044 at N=10), VAE 0.571 T. Prefill share at N=2: 83.5% of the DiTs and 57.5% with the VAE. The 41.6% prefill cut lowers the DiTs from 1.262 to 0.824 T (-35%), which is -24% with the VAE.",
+      "where": "Table 7, Appendix D"
+    },
+    {
+      "claim": "Dense step sweep (no caching), RoboTwin clean/randomized at N=1, 2, 5, 10: 69.72/67.72, 90.16/89.66, 91.94/90.80, 91.46/91.18. LIBERO average at the same N: 95.65, 96.50, 96.80, 97.05. RoboTwin runs with a fixed seed.",
+      "where": "Table 5, Appendix D"
+    },
+    {
+      "claim": "WAM-Cache at N=10 on RoboTwin. Clean: 90.82 vs 91.46 dense (-0.6) at -41.6%, and 91.46 (0.0) at -28.2%. Randomized: 90.04 vs 91.18 (-1.1) at -39.5%, and 90.94 (-0.2) at -37.3%.",
+      "where": "Table 6, Appendix D"
+    },
+    {
+      "claim": "Real robot (AIRBOT Play, Fast-WAM trained for 30k steps on 100 demonstrations per task, 20 trials per task). Dense: 90.0 carrot-in-bowl, 80.0 stack-cubes, 85.0 on average. WAM-Cache: 90.0, 75.0 and 82.5, at -40.2% prefill FLOPs (1.123 to 0.672 T).",
+      "where": "Table 4, Section 5.4, Appendix E"
+    }
+  ],
+  "q1": "Not done. Budgets (b_a, b_s, G) are global, hand-set and tuned on the evaluation benchmark itself (Fig. 4), so the per-chunk amount of recomputation is nearly fixed and nothing decides how much a given state needs. The authors attribute the remaining loss on LIBERO-Long to action attention inherited from the previous chunk, which lags at transitions between manipulation phases. A per-chunk decider (Jev, an open clone or a small head) could act exactly there, by raising the budget or forcing a dense prefill at a transition. It must beat WAM-Cache at a matched mean recompute ratio. Headroom at the default point is small (1.8 points on clean RoboTwin), so a decider pays only at more aggressive savings, where Fig. 4 shows success falling steeply below b_a=0.4 or as G grows. Absolute prefill latency is not reported, so whether a 0.1 s external decision per chunk could pay for itself cannot be judged from this paper.",
+  "q2": "Partly done, and directly relevant. It is training-free, token-level K/V reuse across replan cycles for the video-DiT observation prefill of a WAM, with a rule for which tokens to recompute and a staleness bound. Any Q2 claim on Fast-WAM's prefill needs it as a baseline at matched recompute ratio. Lessons that transfer: (1) rank tokens by the downstream consumer's attention, not by representation change; even an oracle of the true K/V drift reaches only 65.34 against 88.36. This mirrors our looped-LM finding that confidence predicts where looping helps better than residual norms. (2) An age bound (G=2) is needed against compounding error (+7.7 points). (3) Which tokens matter far more than how many: random refresh at the same ratio gives 26.88. Untested here: skipping the whole prefill on some chunks, lengthening the replan interval at matched FLOPs, and K/V reuse between loop passes of a weight-tied WAM (L4), which is our likely setting.",
+  "q3": "Open. Stale K/V is reused unchanged. The authors note that 'the age bound limits how long a pair can stay stale, not how large its error can grow'. No weights are edited and no closed-form correction is fitted. The direct experiment for us is a closed-form fill of the unrefreshed tokens: a per-layer mean shift, or a least-squares / rank-k map from the patch-embedding change (already computed for the surprise score) to delta-K/delta-V, fitted offline on dense rollouts. It would be tested on whether it allows larger G or smaller b_a at the same success, against the Fig. 4 curves. Our looped-LM result (mean-shift and rank-16 fills recover only part of the gap) says to expect partial recovery.",
+  "threat": 2,
+  "threat_why": "It overlaps Q2 substantively. It already decides, per token and per chunk, which video-DiT K/V of a WAM can be reused from the previous replan cycle and which must be recomputed, with an attention-based rule and an age bound, training-free, at 32-42% prefill savings. It does not reach 3. It never decides how much compute a state needs (global fixed budgets, so no Q1), never skips a whole loop or chunk, does not touch weight-tied loops (L4) or denoising loops, and makes no weight rewrite or K/V correction (so no Q3). It is an unreviewed preprint.",
+  "lasting": "The two findings, attention-not-drift selection and a hard staleness bound, are cheap and well ablated, and they will likely become the default baseline for cross-chunk prefill caching in WAMs. The gain rests on one model (Fast-WAM), whose prefill dominates only because it drops video generation; the saving is about 24% of per-chunk FLOPs including the VAE, and no end-to-end wall-clock figure is given. Models that denoise future video would gain less, and LIBERO is nearly saturated.",
+  "caveats": "(1) No seeds or confidence intervals. With 5,000 episodes per RoboTwin condition, my estimate of the binomial SE is about 0.4 points, so the 0.1-point gaps are ties. LIBERO differences are within noise for most suites, and the real-robot difference is one trial out of 20. (2) Budgets and G were tuned on clean RoboTwin, the same benchmark reported, and b_a was raised for LIBERO; there is no held-out tuning. (3) Latency is the prefill stage only, under CUDA-graph replay. There are no ms values and no end-to-end per-chunk time, and the speedups at Sv=480 and 1080 replay refresh ratios measured at 120 on a model that does not exist. (4) Composition with distillation and denoiser caching (C3ache, X-Cache) is asserted but not tested; only the step count is varied. (5) There is no comparison with skipping entire prefills or with a longer replan interval at matched FLOPs. (6) How the K/V-drift oracle aggregates over layers is not specified. (7) The phase-transition explanation for the LIBERO-Long loss is not backed by per-phase data. (8) VLA-Cache was adapted by the authors, with its threshold calibrated to WAM-Cache's ratio. (9) Figure images were not viewed.",
+  "benchmark_notes": "RoboTwin 2.0 (50 tasks, clean and randomized, 100 episodes per task) separates refresh rules widely (26.88 random to 88.36), and also separates step counts (N=1 loses more than 20 points). LIBERO barely separates either (N=1 to N=10 spans 95.65-97.05; most methods lie within a few points), and its residual loss concentrates on Long. Randomized scenes need a larger surprise budget, since more tokens move. The paper's hardware (one RTX PRO 6000 Blackwell) matches server03, where RoboTwin (SAPIEN) must run; LIBERO can run on server01 under OSMesa. Fast-WAM checkpoints are public; a full reproduction is 10,000 RoboTwin episodes per configuration.",
+  "code_url": "not stated (project page https://dingkai0302.github.io/wam-cache/ only)",
+  "weights_url": "not stated (uses released Fast-WAM checkpoints; no new weights)",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2610.11401.md"
+}

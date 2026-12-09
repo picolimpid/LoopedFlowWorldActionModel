@@ -1,0 +1,89 @@
+{
+  "id": "2610.06617",
+  "title": "RealtimeWAM: One-Step Asynchronous World Action Models",
+  "authors": "Chengtao Lv*, Jinyang Du*, Shuyi Feng, Yang Yong, Shiqiao Gu, Shunzi Yang, Ruihao Gong, Shen Ren, Tianwei Zhang, Wenya Wang (Nanyang Technological University; Beihang University; SenseTime; Continental Automotive Singapore)",
+  "date": "2026-10-16 (arXiv v2, the version read; v1 2026-10-05)",
+  "venue": "arXiv preprint (unreviewed). The page header says 'Preprint'; the AI-use statement refers to the ICLR 2027 author policy, which suggests an ICLR 2027 submission, but no acceptance is stated. The arXiv API entry (checked 2026-12-09) has no journal_ref and its comment gives only the code link; no title match in the project's local venue lists (lit/venues).",
+  "peer_reviewed": false,
+  "read_extent": "Full main text (Sections 1-6, Tables 1-4) and all appendices A-F (limitations and training cost, CEWP pseudocode, error derivations, equivalence argument, latency model, result sources, kernel optimizations, per-suite LIBERO table, rollout-interval ablation, latency on RTX 5090 / 4090D, real-robot folding), from the 1,315-line pdftotext file of arXiv v2. Figures were read only as extracted text: captions and the numbers of Figs. 1 and 5 survive, the images (including the training curves of Fig. 3) were not seen. The reference list was read for leads. The code repository was not opened, so the release of code and checkpoints is unverified. The arXiv API entry was queried once for the venue.",
+  "tldr": "RealtimeWAM is a post-training speed-up for mixture-of-transformers WAMs that already run the video expert once per call (Fast-WAM, Faster-WAM). It distils the 10-step action expert to one step with a rank-128 LoRA (consistency distillation plus a loss that anchors the student to the end point of a 10-step teacher rollout), and overlaps the video and action experts on two CUDA streams, which is an exact rescheduling. On an H100 a Fast-WAM call falls from 299.7 ms to 12.2 ms; RoboTwin 2.0 mean success goes from 91.51 to 90.84 (Fast-WAM) and from 92.93 to 92.64 (Faster-WAM), LIBERO from 97.0 to 97.0 and from 98.9 to 99.0. The loop count is fixed at one for every state: nothing is decided per state, nothing is reused across calls, and the weight change is gradient-trained. Despite the title, action execution is not asynchronous or latency-aware, so the scout's 'latency-aware execution' does not apply.",
+  "loop_levels": "L1 only, in the action head: 10 flow-matching steps cut to 1. The video expert already made a single pass in both base models (Faster-WAM keeps a one-pass future-video prediction). L2: none. L3: untouched; chunk horizon, actions executed per call and replan interval are not reported (the text only says a call is shorter than a 30 Hz control period). L4: none. The K/V sharing is within one call: action block i reads video block i's keys and values (every 4th block in the authors' Faster-WAM implementation).",
+  "compute_decider": "None. A fixed schedule: every state gets one action step, set once by distillation (30,000 iterations, 8 h 3 min on 16 H100 GPUs, Table A.1). No internal signal, learned gate or external model, so the run-time decision cost is zero. CEWP changes the execution order, not the amount of compute.",
+  "key_numbers": [
+    {
+      "claim": "RoboTwin 2.0 success, Clean / Random / mean of the two: Fast-WAM with 10 action steps 91.82 / 91.19 / 91.51; the same model run with 1 step and no distillation 70.42 / 68.12 / 69.27; RealtimeWAM on Fast-WAM (1 step) 91.96 / 89.72 / 90.84. Trials per task and seeds are not reported.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "Faster-WAM with 10 action steps 93.20 / 92.66 / 92.93; RealtimeWAM on Faster-WAM (1 step) 92.98 / 92.30 / 92.64.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "Other one-step students of Fast-WAM trained by the authors (RoboTwin mean; LIBERO): MeanFlow 85.73; 96.9. DMD 88.22; 96.1. Consistency distillation 89.63; 96.9.",
+      "where": "Table 1"
+    },
+    {
+      "claim": "LIBERO average of four suites: Fast-WAM 10 steps 97.0; Fast-WAM 1 step undistilled 95.0; RealtimeWAM on Fast-WAM 97.0; Faster-WAM 98.9; RealtimeWAM on Faster-WAM 99.0. Per suite (Spatial / Object / Goal / LIBERO-10): Fast-WAM 97.0 / 99.4 / 96.6 / 94.8; undistilled 1 step 94.8 / 96.8 / 96.6 / 91.8; consistency distillation 96.4 / 99.4 / 96.8 / 95.2; RealtimeWAM on Fast-WAM 97.0 / 99.4 / 97.2 / 94.2.",
+      "where": "Table 1; Table F.1"
+    },
+    {
+      "claim": "Rows quoted from other papers (RoboTwin mean; LIBERO): LingBot-VA with 25 video + 50 action steps 92.20; 98.5. Flash-WAM with 1 + 2 steps 85.54; 96.1, and with 1 + 1 steps 81.41; 95.1. Light-WAM with 1 + 1 steps 76.40; 97.2.",
+      "where": "Table 1; sources in Appendix F.1"
+    },
+    {
+      "claim": "Loss and fine-tuning ablation on RoboTwin 2.0 (Clean / Random / mean): consistency loss only, video and action experts tuned 89.88 / 89.38 / 89.63; consistency loss only, action expert only 89.76 / 89.94 / 89.85; with the teacher-anchored loss, action expert only (RealtimeWAM) 91.96 / 89.72 / 90.84.",
+      "where": "Table 3"
+    },
+    {
+      "claim": "Teacher rollout steps K = 5 / 10 / 20: RoboTwin mean 90.39 / 90.84 / 90.77. Rollout interval 1->0 / t->r / t->0: 90.63 / 90.23 / 90.84.",
+      "where": "Table 4; Table F.2"
+    },
+    {
+      "claim": "LIBERO-Plus overall: Fast-WAM 49.1, Faster-WAM 73.6, RealtimeWAM on Faster-WAM 73.0. Per perturbation (camera / robot / language / light / background / noise / layout): Faster-WAM 53.8 / 71.6 / 94.7 / 96.3 / 61.3 / 63.6 / 79.1; RealtimeWAM on Faster-WAM 54.2 / 69.0 / 92.5 / 94.7 / 59.4 / 64.6 / 79.3; Fast-WAM 18.8 / 45.7 / 70.1 / 83.2 / 45.7 / 29.8 / 62.7. Trial counts not reported.",
+      "where": "Table 2"
+    },
+    {
+      "claim": "Latency per call on one H100 (VAE encoding included, text encoding excluded): Fast-WAM 299.7 ms; with one-step distillation 65.8 ms (4.56x); plus CUDA Graph 23.3 ms; plus CEWP 17.4 ms; plus fused kernels 12.2 ms (24.55x). Faster-WAM 218.9; 57.1 (3.83x); 26.2; 22.4; 16.1 ms (13.56x). CEWP's own step is 1.34x and 1.17x.",
+      "where": "Fig. 5; Sec. 5.1 and 5.4"
+    },
+    {
+      "claim": "Latency on RTX 5090 / RTX 4090D: Fast-WAM unoptimized 251.5 / 480.8 ms; CUDA Graph alone, still 10 steps 97.8 / 106.1 ms; one step alone 54.3 / 96.8 ms; one step + CUDA Graph 30.8 / 35.3 ms; + CEWP 24.3 / 31.2 ms; + kernels 17.8 / 27.2 ms. Faster-WAM, same rows: 214.1 / 362.4; 81.5 / 96.0; 60.7 / 91.7; 38.5 / 54.9; 34.7 / 51.1; 30.9 / 44.7 ms.",
+      "where": "Table F.3"
+    },
+    {
+      "claim": "Share of the 10-step latency taken by the action expert on an H100: 89.4% for Fast-WAM and 84.4% for Faster-WAM (the labels 8.6% and 13.0% are presumably the video expert; the figure image was not seen).",
+      "where": "Fig. 1 (numbers as extracted text); Sec. 1"
+    },
+    {
+      "claim": "Distillation setup: rank-128 LoRA on the action expert only, video expert frozen; 30,000 iterations; AdamW, learning rate 1e-4, weight decay 1e-2; EMA decay 0.995; teacher end point from a 10-step rollout; anchor loss weight 0.2.",
+      "where": "Sec. 5.1"
+    },
+    {
+      "claim": "Training cost for 30,000 iterations on 16 H100 GPUs: consistency loss with both experts tuned 8 h 1 min and 65.98 GiB peak; consistency loss, action expert only 5 h 21 min and 24.73 GiB; with the teacher-anchored loss 8 h 3 min and 24.73 GiB.",
+      "where": "Table A.1"
+    },
+    {
+      "claim": "Latency model: sequential time = Tv + S x Ta for S action steps; CEWP ideal = max(Tv, Ta) + overhead. CEWP is shown equal to sequential inference in exact arithmetic (a different topological order of the same graph).",
+      "where": "Appendix E (Eq. E.1-E.4); Appendix D"
+    },
+    {
+      "claim": "Real robot: one T-shirt folding rollout on two AgileX PiPER arms with inference on an RTX 4090, described qualitatively ('without perceptible pauses'); no success rate.",
+      "where": "Appendix F.6, Fig. F.1"
+    },
+    {
+      "claim": "Derived by me, not in the paper: with CUDA Graph on, Table F.3 and Eq. E.1 imply about 7.4 / 7.9 ms per action pass and 23.4 / 27.4 ms for VAE plus video pass for Fast-WAM on RTX 5090 / 4090D (4.8 / 4.6 ms and 33.7 / 50.3 ms for Faster-WAM). Against the CUDA-Graph 10-step baseline the step cut is worth 3.2x / 3.0x (Fast-WAM) and 2.1x / 1.75x (Faster-WAM). On the H100 the three engineering steps after distillation multiply to 5.4x (65.8 -> 12.2 ms).",
+      "where": "my arithmetic from Table F.3, Fig. 5 and Eq. E.1"
+    }
+  ],
+  "q1": "Not done: no per-state decision exists; every state gets one action step. The paper mostly shrinks what Q1 could allocate in this model family. After it, a whole Fast-WAM-type call takes 12.2-44.7 ms depending on GPU and base model (Fig. 5, Table F.3), less than one 0.1 s System One call, so a per-call decision about action steps cannot pay for itself there. Control it forces: 'always one distilled step' (90.84 / 92.64 on RoboTwin 2.0, 97.0 / 99.0 on LIBERO) must be in any comparison of adaptive step counts. On averages the headroom is only the teacher-student gap: 0.67 and 0.29 points on the RoboTwin mean, 1.47 on Fast-WAM Random, 0.6 on LIBERO-Plus overall and at most 2.6 on one perturbation type. Left open: (1) per-task and per-state gaps between the 10-step teacher and the 1-step student are not reported; if both checkpoints are public, measuring them is an inference-only experiment and gives an oracle bound for a 1-or-10-step router; (2) step counts between 1 and 10 were never run, with or without distillation; (3) the replan cycle (L3) and models that keep multi-step video denoising still have loops to allocate: the quoted Flash-WAM rows, which the paper describes as distillation for WAMs that keep video denoising such as LingBot-VA, are at 85.54 (1 + 2 steps) and 81.41 (1 + 1) against 92.20 for LingBot-VA at 25 + 50. Practical note (my inference): the latency gains rely on CUDA Graphs, which capture a fixed launch sequence, so a data-dependent number of steps or skipped blocks would need one captured graph per branch.",
+  "q2": "Not done. The only K/V sharing is inside one forward call: action block i reads video block i's keys and values as soon as they are projected, and the result is identical to sequential execution (Appendix D). Nothing is reused across calls, and with one step left nothing is reused across denoising steps either. Consequences for us: (1) cross-chunk caches that skip action denoising steps (C3ache in the project's notes) have no steps left to skip once the head is one-step; block-level reuse across calls (FGA-WAM style) would still apply but saves little in absolute time. (2) By my estimate from Table F.3 and Eq. E.1, with CUDA Graph an action pass costs about 5-8 ms and VAE plus video pass 23-50 ms on RTX 5090 / 4090D, so the single video-expert pass, recomputed at every call, is the main remaining cost and the natural target for reuse across calls; the paper does not test that. (3) The related-work section names module-level asynchrony (AsyncVLA 2602.13476, AHA-WAM 2606.09811), where a slow world module's cached representation guides fast action updates; by that description those two are closer prior art for Q2 and were not read here.",
+  "q3": "Overlaps the goal, not the method. A rank-128 LoRA on the action expert, trained by gradient descent (30,000 iterations, 8 h 3 min on 16 H100 GPUs, Table A.1), makes the model tolerate 1 action step instead of 10. So a low-rank change of the action expert is enough, and the paper fixes the scale on which a gradient-free rewrite must be reported on RoboTwin 2.0 (mean of Clean and Random): 69.27 with no change, 85.73 MeanFlow, 88.22 DMD, 89.63-89.85 consistency distillation, 90.84 TACD, 91.51 for the 10-step teacher (Tables 1 and 3). On LIBERO the same range is 95.0 to 97.0, too narrow to rank edits. Left open: nothing closed-form or training-free is tried, ranks below 128 are not ablated, and which layers carry the LoRA is not stated. Two inference-only follow-ups (my suggestions, not in the paper): the teacher-anchored target, (a_t - a_0)/t from a 10-step teacher rollout, is an ordinary regression target, so a least-squares rank-k fit of the action expert's output layers to it is the direct gradient-free counterpart; and if the released LoRA is not merged, truncating it by SVD would show how much rank the one-step behaviour needs.",
+  "threat": 2,
+  "threat_why": "Overlaps part of Q3: it already changes the weights by a low-rank update (rank-128 LoRA on the action expert) so that the model tolerates 1 action step instead of 10, with under 1 point of average loss. The method differs from ours: gradient distillation costing about 129 H100 GPU-hours (16 GPUs x 8 h 3 min; my arithmetic), not a gradient-free or closed-form rewrite, so Q3's own claim stays open but must be compared with this. It does nothing for Q1 (no per-state decision, gate or external model) or Q2 (no reuse across calls; the K/V sharing is an exact rescheduling inside one call). Indirect cost to Q1: in Fast-WAM-type models it removes the action-head denoising loop and leaves a 12-45 ms call, so a 0.1 s decision call has almost nothing to allocate there.",
+  "lasting": "That a one-step action head is enough for WAMs which skip test-time video generation is likely to last: four distillation methods reach 85.7-90.8 on RoboTwin 2.0 against 91.5 for the 10-step teacher, and practice will probably move to one-step heads, which removes that loop as a target for adaptive compute. The specific advantage of the teacher-anchored loss is small (1.0 point over action-only consistency distillation, on the Clean split only, with no seeds; LIBERO cannot show a difference), and over half of the 24.55x headline is engineering (CUDA Graph, stream overlap, fused kernels; the step cut alone is 4.56x) measured against an unoptimized baseline.",
+  "caveats": "No trial counts, seeds or confidence intervals anywhere; the ablation differences (Tables 3, 4, F.2) are 0.1-1.0 points. The project's Fast-WAM note records 91.88 / 91.78 on RoboTwin 2.0 and 97.6 on LIBERO from the original paper, against 91.82 / 91.19 and 97.0 for the same model re-evaluated here, so re-evaluation alone moves numbers about as much as the claimed '<1%' drop. The '<1%' claim holds for the means; on the Random split the Fast-WAM student loses 1.47 points. The consistency-distillation row of Table 1 (89.88 / 89.38 / 89.63) is identical to the Table 3 row in which the video expert is also fine-tuned, although Sec. 5.1 says all distillation baselines share RealtimeWAM's settings; the like-for-like row is 89.85. On LIBERO, 10-step Fast-WAM, consistency distillation and RealtimeWAM have the same sum over the four suites (387.8) but are printed as 97.0, 96.9 and 97.0. LIBERO-Plus is reported only for the Faster-WAM student, not for the weaker Fast-WAM one; no per-task results are given for any benchmark. Latency baselines are unoptimized: CUDA Graph alone on the 10-step model gives 2.6-4.5x (Table F.3), and against that baseline the step cut is worth 1.75-3.2x (my arithmetic), not the 3.5-5.0x stated; the H100 figure has no CUDA-Graph-only bar. Batch size, resolution, model sizes, number of blocks, chunk horizon and the number of actions executed per call are not reported. Flash-WAM and Light-WAM rows are copied from their papers and use other base models. LingBot-VA has 25 video steps in Table 1 and 20 in Table F.1. The real-robot evidence is one qualitative folding rollout. The code and checkpoint link was not opened. Figure images were not seen; assigning Fig. 1's 8.6% and 13.0% labels to the video expert is my reading. The per-pass costs under CUDA Graph are my estimate and assume Eq. E.1 holds.",
+  "benchmark_notes": "RoboTwin 2.0: the multi-task setting of Fast-WAM, 50 tasks, trained on 2,500 clean and 25,000 randomized demonstrations, evaluated under Clean and Random (domain-randomized) conditions; 'Overall' is the mean of the two (Sec. 5.2, Appendix F.1). It separates step-reduction methods (69.27 to 91.51), which LIBERO does not (95.0 to 97.0; three methods tie at a four-suite sum of 387.8). LIBERO: Spatial, Object, Goal, Long (LIBERO-10). LIBERO-Plus: seven perturbation subsets (camera, robot, language, light, background, noise, layout); 'Overall' is weighted by trials per category, counts not given. It has the heterogeneous difficulty the project needs: Faster-WAM ranges from 53.8 (camera) to 96.3 (light), Fast-WAM from 18.8 (camera) to 83.2 (light) (Table 2). The 10-step Faster-WAM teacher is at most 2.6 points better than its one-step student in any category, so on averages extra action steps buy little robustness under these shifts. No driving benchmark. Episode counts and simulator or rendering requirements are not discussed.",
+  "code_url": "https://github.com/ModelTC/LightX2V/tree/main/scripts/realtimewam (from the arXiv abstract and comment; the PDF text only says 'this link'; not opened)",
+  "weights_url": "same link as the code (the paper says 'code and checkpoints are available'); not opened, release not verified",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2610.06617.md"
+}

@@ -1,0 +1,85 @@
+{
+ "id": "2611.19709",
+ "title": "Cache or Denoise Less? Residual Reuse in a Flow-Matching World Action Model",
+ "authors": "Abhinav Gupta (Independent Researcher), Nissan Pow (Independent Researcher)",
+ "date": "2026-11-15 (arXiv v1, the only version; this is the version read)",
+ "venue": "CoRL 2026 Workshop on Efficient Foundation Models for Real-Time Embodied AI (EEAI), Honorable Mention. The workshop is named in the paper's page-1 footer; the arXiv API comment (checked 2026-12-09) says 'Honorable Mention at the CoRL 2026 Workshop on Efficient Foundation Models for Real-Time Embodied AI (EEAI)'; no journal_ref. Workshop paper, so workshop-level review only; not in the project's main-conference venue lists (as expected for a workshop).",
+ "peer_reviewed": true,
+ "read_extent": "Whole paper from the pdftotext file (740 lines): main text Sections 1-5 with limitations, Table 1, Figures 1-2, Appendix A.1-A.11 with Tables A1-A8 and Figure A1; reference list skimmed. Figure values taken from the text and appendix tables (Table A2 gives every point of Fig. 2), not from the plotted marks. The GitHub repository was not opened.",
+ "tldr": "Controlled negative result on cross-call caching in Fast-WAM (6B; LIBERO-Goal, closed loop, RTX A6000). Two uncached action-denoising steps keep the success of ten (500 states: 96.6 vs 96.4, Tango 90% [-1.4, 1.8]) and cut a replan call from 202 to 92-94 ms. A C3ache-style residual cache that keeps k fresh steps cannot be faster than k uncached steps, because about 70% of a two-step call is image encoding and the video-expert pass; the best cache on top of two steps saves at most 11-14% (measured 10%, unresolved). Caches are fragile: their losses track the cached share of the flow path, which Fast-WAM's newer time shift raised from 44% to 80% (success 63% vs 95% uncached), and resampling the noise per call costs caches covering 60% or more of the path 14-40 points. All schedules are fixed; no per-state decision.",
+ "loop_levels": "L1 x L3: action-expert Euler steps (K = 1-10 on a shifted grid, shift s = 1, 2, 3, 5) and reuse of the first m steps' whole-stack residual across replanning calls, refreshed every tau calls (tau = 0, 2, 4, 8). Fast-WAM's video expert runs once per call as a key/value prefill for the action expert (no video denoising at test time); it is never cached. No L2 (chunk-by-chunk KV of past frames) and no L4. Replan interval fixed: 10 of 32 actions executed (0.5 s at 20 Hz); delayed execution emulated with fixed delays of 2-5 control steps.",
+ "compute_decider": "Fixed, hand-set schedules per configuration (number of Euler steps K, number of cached leading steps, refresh interval tau); no state input, no run-time gate, no learned or external model. An offline 'screen' replays each cache configuration on uncached rollouts and computes the action deviation D (mean RMS difference over the ten executed actions); ten configurations cost 2.4x an uncached call. D rates configurations about as well as the cached flow-path share (Spearman -0.762 vs -0.738 over 24 configurations); it is a tool for choosing a configuration, not a per-call decision.",
+ "key_numbers": [
+  {
+   "claim": "Setup: Fast-WAM, 5B video transformer + 1B action transformer (30 blocks), 32-action chunk, 10 executed (0.5 s at 20 Hz); two released LIBERO checkpoints, both K=10: Optional-IDM run at shift s=1 (current), original at s=5 (its release's shift). Each configuration in its own process on an RTX A6000; latency under PyTorch default compile mode.",
+   "where": "Section 2"
+  },
+  {
+   "claim": "100 LIBERO-Goal states (10 per task, one episode each, one noise seed): uncached 1/2/4/10 steps succeed 88/95/95/95% (Optional-IDM) and 93/96/95/95% (original); mean latency 81/94/119/202 ms and 81/92/118/202 ms.",
+   "where": "Table 1"
+  },
+  {
+   "claim": "All 500 LIBERO-Goal initial states, Optional-IDM: 2 steps 96.6% vs 10 steps 96.4%, Tango 90% interval [-1.4, 1.8], non-inferior at a 2-point margin; a second noise seed gives 97.2% for 2 steps.",
+   "where": "Section 3; Table A3; A.7"
+  },
+  {
+   "claim": "Per task, 2 and 10 uncached steps differ by at most 2 of 10 states for either checkpoint; leave-one-task-out lowest Tango bound -3.8 (original) and -6.5 (Optional-IDM).",
+   "where": "A.2; Table A8"
+  },
+  {
+   "claim": "Fixed cost of a call F is about 4.8a-4.9a (a = per-step cost), so about 70% of a two-step call is work no action cache reduces; under CUDA graphs F/a = 10.0 and 1/2/4/10 steps take 79/86/100/143 ms (original checkpoint).",
+   "where": "Section 3; Table A4"
+  },
+  {
+   "claim": "Residual cache over steps 0-7 of 10 (80% of the path at s=1, 44% at s=5): tau=8 succeeds 63% (IDM) / 94% (original) at 116 / 120 ms mean; never refreshed 9% / 93%; tau=2 97% / 94% at 158 / 156 ms; attenuated (least-squares per-block weights) tau=8 81% (IDM). Cache p95 latency 214 ms vs 95 ms for two uncached steps.",
+   "where": "Table 1; A.8"
+  },
+  {
+   "claim": "Holm-corrected primary contrasts (11): only three survive, all Optional-IDM: 2 steps vs tau=8 cache +32 points (Holm p<1e-4), 2 steps vs attenuated +14 (Holm p=0.023), attenuated vs plain +18 (Holm p=0.021).",
+   "where": "Table A1"
+  },
+  {
+   "claim": "Composed cache (K=2, step 0 cached, tau=4): cost-model saving bound 11% (14% on the follow-up machine's fit, 6% if both under CUDA graphs); measured 10% on an idle A6000 (95% interval [-1.8, 22.2]% over three rounds), 2-9% on loaded machines; success 94/95% vs 95/96% for two uncached steps (Tango 90% [-5.0, 2.6]).",
+   "where": "Section 3; Table A5"
+  },
+  {
+   "claim": "Eight cached steps cover 44/57/80% of the flow path at s=5/3/1. Under fixed noise (50 states), no cache covering 64% or less lost more than 2 points, 70-75% lost 2-8, 80% lost 22-42. Moving Optional-IDM from s=1 to s=5 raises tau=8 cached success from 54% to 92%; moving the original from s=5 to s=1 lowers it from 92% to 72%.",
+   "where": "Section 4; Section 5; A.3; Table A2"
+  },
+  {
+   "claim": "Fresh noise per call (Optional-IDM, s=1, 50 states): uncached 96 vs 96; caches at 60/70/80% of the path fall from 96/88/54% (fixed) to 82/62/26% (p = 0.039/0.0023/0.0013, uncorrected). Per-episode latent control: 96% and 64% at 60% and 80%.",
+   "where": "Section 4; Table A2; Table A7"
+  },
+  {
+   "claim": "Stored residuals drift 56-66% between calls with a fixed latent, 65% with a per-episode latent and 85-97% with fresh noise; at s=1 with eight cached steps under fixed noise, 27-28% of reuse calls inverted the gripper command on all ten executed actions.",
+   "where": "Section 4; A.9"
+  },
+  {
+   "claim": "Screen deviation D vs closed-loop success over 24 tau=8 configurations: Spearman -0.762 (share: -0.738), bootstrap 90% interval of the difference [-0.09, 0.04]; held-out MAE 16.4 vs 16.7 points. Post hoc: all 16 configurations with D < 0.13 kept >= 90%, all six above 0.37 at most 72%.",
+   "where": "A.9; Table A6; Figure A1"
+  },
+  {
+   "claim": "Camera jitter 1.5 cm: Optional-IDM 250 states, 2 steps 70.0% vs 10 steps 64.8% (Tango 90% [1.4, 9.3]); original 50 states 44% vs 48%; tau=8 cache 24% (IDM, 50 states). LIBERO-Long 50 states: 2 vs 10 steps 96/98% (IDM), 98/96% (original); tau=8 cache 80% (IDM, p=0.004 vs 10 steps) and 100% (original).",
+   "where": "Table A3; A.7"
+  },
+  {
+   "claim": "Delayed execution (50 states, IDM): 2 steps at delay 2 succeed 48/50 vs 10 steps at delay 5 43/50 (p=0.12); synchronous chunk time 594 vs 702 ms (1.18x).",
+   "where": "Section 3; A.5; A.6; Table A7"
+  },
+  {
+   "claim": "Reproducibility: 7 of 11,725 paired outcomes changed across thirteen machines; latency of the same calls varied 21-41% and 1.95-2.36x across machines.",
+   "where": "Section 2; A.11"
+  }
+ ],
+ "q1": "Not done: every schedule is fixed per configuration and nothing is decided per state. The paper shows how little a per-state step count could buy on Fast-WAM/LIBERO-Goal: per task, 2 and 10 steps differ by at most 2 of 10 states, and dropping from 2 to 1 step saves 11-13 ms at a cost of 3-7 points. A Jev decision at about 0.1 s (project figure, not from this paper) costs roughly one whole two-step call (92-94 ms on an A6000). So Q1 needs a model where the loops dominate the call (LoopedWAM's loop passes, FlowWAM's video denoising) or decisions taken far less often than every call, and it must be compared with a fixed K=2 (and the CUDA-graph 2-step call) at equal latency, under the deployed sampler shift and noise.",
+ "q2": "Directly relevant and negative for cross-call reuse of action-denoising steps: a cache keeping k fresh steps cannot beat k uncached steps; on top of two steps the ceiling is 11-14% per call (measured 10%, unresolved); losses depend on the sampler shift and appear under fresh noise; residuals drift 56-66% between calls even with fixed noise. Controls it forces on us: compare against fewer uncached steps, test under the deployed shift and per-call fresh noise, time all arms on one machine, and measure success under delay. Open: reuse of the ~70% fixed part of a call (image encoding and video-expert key/value prefill), which is never cached here; a per-call (state-dependent) gate based on a D-like replay deviation, since D is only evaluated per configuration; models with true L2/L4 loops.",
+ "q3": "Not addressed as a weight rewrite. The closest element is the attenuated cache: each block's stale residual is scaled by a least-squares weight fitted on replayed demonstrations, which recovered 18 of the 32 points the plain tau=8 cache lost (81% vs 63%, 2 steps 95%). This mirrors our looped-LM finding that closed-form fills of skipped K/V recover only part of the gap. Untested: a gradient-free edit that makes one step match two (88/93% vs 95/96% on 100 states).",
+ "threat": 2,
+ "threat_why": "It overlaps the reuse half of Q2 on a WAM: it evaluates when computation from a previous replan call can be reused instead of recomputed, and gives an offline replay deviation D that predicts which reuse configurations are safe. It does this with fixed schedules and as a negative result (fewer steps beat reuse), so it constrains rather than pre-empts Q2. No per-state decision (Q1), no weight rewrite (Q3, only a least-squares scale on stale residuals), no video-loop, KV-prefill or L4 reuse.",
+ "lasting": "The specific numbers depend on one model (Fast-WAM, two checkpoints) and LIBERO-Goal, which is saturated at 95-96%. The methodological demand (compare accelerators with fewer uncached steps under the deployed sampler shift and noise; time on one machine) is cheap to apply and likely to persist as a reviewer standard.",
+ "caveats": "(1) Simulation only, fixed whole-step delays, no latency jitter or chunk blending. (2) One architecture, two checkpoints, mostly one noise seed; 100 or 50 states with one episode each; non-inferiority margin 5 points (2 points only on the 500-state run). (3) Their cache cannot run under CUDA graphs, so graph-vs-cache latency is unequal. (4) The cached-share explanation is descriptive: a shift change also moves the fresh steps. (5) D's advantage over the share is not significant. (6) Optional-IDM's one-step 88% disagrees with an external 95.6% report; the cause (checkpoint or evaluation) is not resolved. (7) Latency varied up to 2.36x across machines. (8) No memory or energy measurement, no RoboTwin or other heterogeneous-difficulty benchmark. (9) Workshop paper; venue taken from the authors' own footer and arXiv comment.",
+ "benchmark_notes": "LIBERO-Goal (10 tasks; 100 states for main results, 50 for shift/noise, 500 for one comparison) is saturated: 95-96% at K >= 2 and at most a 2-of-10 per-task difference between 2 and 10 steps, so it cannot show adaptive-compute gains. Camera jitter of 1.5 cm leaves headroom (44-70%) and separates caches (tau=8 cache 24%), but ten steps never significantly beat two there. LIBERO-Long (50 states) is at 96-98%. All runs on RTX A6000s (our server01 card); the rendering backend is not stated. No RoboTwin, driving or other OOD suite.",
+ "code_url": "https://github.com/gabhinav001/cache-or-denoise-less (Section 1 and arXiv comment; not opened)",
+ "weights_url": "not stated (no new weights; uses Fast-WAM's two released LIBERO checkpoints, URLs not given)",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2611.19709.md"
+}

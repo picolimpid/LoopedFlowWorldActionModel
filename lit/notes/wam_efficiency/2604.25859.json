@@ -1,0 +1,85 @@
+{
+  "id": "2604.25859",
+  "title": "Privileged Foresight Distillation: Zero-Cost Future Correction for World Action Models",
+  "authors": "Pengcheng Fang (University of Southampton), Hongli Chen (University of Queensland), Xiaohao Cai (University of Southampton)",
+  "date": "2026-05-02 (v2, the version read; the PDF's own date line says May 5, 2026; v1 submitted 2026-04-28 per the arXiv API)",
+  "venue": "arXiv preprint (unreviewed)",
+  "peer_reviewed": false,
+  "read_extent": "Full text of v2 from lit/txt/2604.25859.txt (534 lines, 10 pages): abstract, sections 1-5, Tables 1-4 and both figure captions. The paper has no appendix. PDF pages 3 and 6-8 were also viewed as images to check Figure 1, Figure 2 and Tables 1-4. The reference list was skimmed. The code repository named in the abstract was not opened. Venue checked in the page header ('A preprint'), once in the arXiv API (no comment, no journal_ref) and in the local venue title index (no match).",
+  "tldr": "A training-time add-on for Fast-WAM (Wan2.2-5B, no video generation at test time). The same network is run under a second attention mask that lets the action tokens see the noised real future frames; the difference between that 'teacher' action velocity and the normal one is distilled into a small MLP adapter on the action output while the last 12 of 30 blocks of each expert are fine-tuned. Reported gains are about one point (LIBERO average 96.95 to 98.10 against the authors' reproduction, RoboTwin 2.0 average 91.8 to 92.9) for 5% more latency (257.77 to 271.04 ms per chunk on one H100). Nothing is adaptive: every state gets the same 10 action denoising steps and the same correction. With the backbone frozen the adapter gives no gain, and by my arithmetic the headline gains are 2-3 binomial standard errors.",
+  "loop_levels": "L1 only, and only marginally: 10 fixed flow-matching steps of the action expert with classifier-free guidance scale 1.0; PFD adds one small MLP call per step. As in Fast-WAM there is no video denoising at test time; the paper is about recovering what that removed loop might have contributed, without bringing it back. L3: one inference call returns a chunk of 32 actions in the LIBERO setup; how many are executed before replanning is not reported. L2 (autoregressive chunks with a KV cache) and L4 (weight-tied blocks) are not touched. The latency baseline is called 'cached-context' Fast-WAM, which suggests that the current-frame context is computed once and reused over the 10 steps, but the paper does not describe it.",
+  "compute_decider": "None. Fixed schedule: every state gets the same 10 action steps and the same adapter correction; there is no gate, no internal signal and no external model, so there is no decision cost. The only compute choice (never generate future video) is made at design time and is inherited from Fast-WAM. Cost of the add-on: 13.27 ms per chunk (5.15%) on one H100 against the 257.77 ms baseline, or 7.80 ms (2.84%) in the 'prompt-mode' implementation (section 4.4). At training time it adds one detached forward of the action stream under the teacher mask ('one additional attention pass per step', section 4.1).",
+  "key_numbers": [
+    {
+      "claim": "LIBERO average over 4 suites (500 trials per suite): Fast-WAM released 97.60; Fast-WAM reproduced by the authors 96.95±0.08; PFD (last 12+12 blocks fine-tuned plus adapter) 98.10±0.06, i.e. +1.15 over the reproduction and +0.50 over the released number (my subtraction); PFD adapter-only with frozen backbone 96.60",
+      "where": "Table 1, section 4.2"
+    },
+    {
+      "claim": "LIBERO per suite, Spatial/Object/Goal/Long: Fast-WAM released 98.2/100.0/97.0/95.2; reproduced 97.0/99.4/96.6/94.8; PFD 98.6/99.2/99.2/95.4 (+1.6/-0.2/+2.6/+0.6 against the reproduction); adapter-only 97.2/98.8/96.6/93.8",
+      "where": "Table 1, section 4.2"
+    },
+    {
+      "claim": "RoboTwin 2.0 (100 trials per task, 'more than 50 tasks'), Clean/Randomized/average: Fast-WAM 91.88/91.78/91.8±0.22; PFD 93.11/92.69/92.9±0.12 (+1.23/+0.91/+1.10)",
+      "where": "Table 2, sections 4.1-4.2"
+    },
+    {
+      "claim": "Context rows quoted from the Fast-WAM paper. LIBERO average: OpenVLA 76.5, pi0 94.1, pi0.5 96.9, Motus 97.7, LingBot-VA 98.5. RoboTwin 2.0 average: pi0 62.2, pi0.5 79.8, Motus 87.8 (77.3 when trained from Wan2.2), LingBot-VA 92.2 (80.6, clean only, when trained from Wan2.2)",
+      "where": "Tables 1-2"
+    },
+    {
+      "claim": "Matched-capacity control (the same last 12+12 blocks fine-tuned on the action target only; no teacher, no adapter): LIBERO 96.4/99.2/96.4/94.8, average 96.70 (-0.25 against the reproduction, -1.40 against PFD)",
+      "where": "Table 3, section 4.3"
+    },
+    {
+      "claim": "Shuffled-future control (the teacher's future frames replaced by frames of another trajectory in the batch): LIBERO 96.1/99.2/96.2/95.0, average 96.62 (-0.33 against the reproduction, -1.48 against PFD)",
+      "where": "Table 3, section 4.3"
+    },
+    {
+      "claim": "Adapter width 1024 with 12 action-expert and 6 video-expert blocks fine-tuned: 97.9/99.8/97.2/94.5, average 97.36 (-0.74 against PFD). 6+6 blocks with width 512: 97.9/99.7/97.3/94.7, average 97.40 (-0.70 against PFD, +0.45 against the reproduction)",
+      "where": "Table 3, Figure 2, section 4.3"
+    },
+    {
+      "claim": "Latency per 32-action chunk on one H100, 10 action steps, 20 timed runs after 5 warm-up runs: Fast-WAM (cached-context) 257.77 ms; PFD 271.04 ms (+13.27 ms, +5.15%); prompt-mode PFD 282.29 ms (+7.80 ms, +2.84% over its prompt-mode baseline)",
+      "where": "Table 4, section 4.4"
+    },
+    {
+      "claim": "Joint video+action denoising 786.2 ms (3.05x) and generate-video-then-inverse-dynamics 1098.1 ms (4.26x) are not measured: the relative slowdowns reported by Fast-WAM are projected onto the authors' 257.77 ms baseline",
+      "where": "Table 4, section 4.4"
+    },
+    {
+      "claim": "Inference: 10 flow-matching denoising steps, classifier-free guidance scale 1.0; one call predicts a chunk of 32 actions (LIBERO); the replan interval is not reported",
+      "where": "Sections 4.1 and 4.4"
+    },
+    {
+      "claim": "Trainable parts: the last 12 of 30 blocks of the action expert and of the video expert (about 40% of the blocks of each) plus the adapter, a three-layer SiLU MLP of width 512 with zero-initialised output projection, whose input is a linear projection of v_base and a sinusoidal embedding of the action flow time; adapter parameter count not reported",
+      "where": "Section 4.1 (Implementation)"
+    },
+    {
+      "claim": "Loss weights: video flow matching 1.0, action flow matching on the corrected velocity 1.0, residual fit 0.5, teacher consistency 0.1",
+      "where": "Section 4.1, Eqs. 6-10"
+    },
+    {
+      "claim": "Training: 30 epochs on LIBERO and 15 on RoboTwin on 8 H100 GPUs; AdamW, cosine decay, weight decay 0.01, gradient clipping 1.0; learning rate 6e-5 (LIBERO) and 1e-4 (RoboTwin)",
+      "where": "Section 4.1 (Training)"
+    },
+    {
+      "claim": "Data: LIBERO, one model per suite trained on 500 demonstrations over 10 tasks; RoboTwin 2.0 multi-task with 2,500 clean-scene and 25,000 randomized-scene demonstrations",
+      "where": "Section 4.1 (Benchmarks)"
+    },
+    {
+      "claim": "My binomial arithmetic, not in the paper (independent trials assumed): the difference between two 2,000-trial LIBERO averages has a standard error of about 0.5 points. PFD against the reproduction (+1.15) is about 2.3 standard errors, against the released Fast-WAM (+0.50) about 1.1, against the two controls (1.40, 1.48) about 2.8-2.9. Pure fine-tuning, shuffled future and adapter-only against the reproduction (-0.25, -0.33, -0.35) are within 0.7; the depth and width effects (0.70, 0.74) are about 1.5. Per suite (500 trials): Goal +2.6 is about 2.9, Spatial +1.6 about 1.7, Long +0.6 about 0.4",
+      "where": "Derived from Tables 1 and 3"
+    }
+  ],
+  "q1": "Not addressed: no decision is made per state, and there is no gate or decision model. Two things matter for us. (1) Baseline: PFD is a stronger always-off policy than Fast-WAM (about +1.1 points at 1.05x latency), so a gate that switches test-time imagination on for selected states of a Fast-WAM-family model has to be compared with 'no imagination plus adapter' at equal latency; on LIBERO and RoboTwin 2.0 averages this leaves very little headroom for routing. (2) Label: the foresight residual r = v_teacher - v_base is, per state and per denoising step, the change in the predicted action velocity caused by letting the action tokens see the future. Its norm is a candidate training label or input feature for a System One decider ('does this state need foresight'), and it is a measured effect, which is what KIWI names as future work, not a proxy label. The paper reports nothing about how r varies across states, tasks, task phases or flow times, or whether it is concentrated in a few states; that is open. It could be measured without training (in the schematic of Figure 1 the video tokens never attend to action tokens, so only the action stream needs a second pass), but only on recorded trajectories where the true future exists, and only with a checkpoint for which the teacher mask gives a meaningful prediction, which the paper does not verify. It also measures the effect of the real future, not of a generated one.",
+  "q2": "Not addressed. Nothing is skipped or reused across denoising steps, chunks or replans. The latency baseline is a 'cached-context' Fast-WAM (Table 4), which suggests that the current-frame context is computed once per chunk and reused over the 10 action steps, but the paper does not describe this.",
+  "q3": "The closest point of contact, but not gradient-free. PFD has the aim of Q3 in one special case: let the model work with zero video loops by adding a small correction. It does this by gradient training (30 or 15 epochs on 8 H100s) of the adapter together with the last 12 of 30 blocks of each expert. What it tells us: (1) The cheapest variant, a small output-side MLP on a frozen backbone, gives no gain (LIBERO 96.60 against 96.95, and 93.8 against 94.8 on Long), so a correction that sees only the base action velocity and the flow time does not carry the foresight signal. The gain appears only when backbone blocks are updated (97.40 with 6+6 blocks, 98.10 with 12+12), and a wider adapter does not replace video-expert depth (97.36). A closed-form edit confined to the output of the action head should therefore not be expected to work here. (2) The two-mask construction yields a regression target (r) that is available on demonstration data without rollouts, so a least-squares or low-rank edit could be fitted to it from hidden states instead of from the output. The paper does not try this, and it analyses neither the rank or size of r nor the weight change produced by fine-tuning. (3) The matched control applies to us as well: fine-tuning the same blocks on the action target alone gives 96.70, so any weight rewrite we propose needs a 'same parameters, no foresight target' control.",
+  "threat": 1,
+  "threat_why": "No part of Q1 (a per-state decision on the number of loops) or Q2 (skipping a loop that repeats the previous one) is done: compute is fixed and identical in every state. The contact is with the goal of Q3 only (let the model work with zero video-generation loops by adding a small correction), and the means differ: gradient-based distillation with 40% of the blocks of each expert fine-tuned, not a gradient-free or closed-form weight rewrite; the variant closest to a small edit (adapter on a frozen backbone) shows no gain. The paper is useful as a stronger no-imagination baseline for the Fast-WAM family and for the teacher-minus-student residual, which could serve as a label for Q1 or as a fitting target for Q3.",
+  "lasting": "Unlikely to change practice as a method: the gain is about one point on two near-saturated benchmarks with one backbone family, measured on LIBERO against the authors' own lower reproduction (only +0.50 over the released Fast-WAM number), and a simpler no-imagination model in the project's reading list (FAR) reaches the same level without any foresight machinery. What may last is the diagnostic: running the same network under a current-only mask and a future-visible mask to measure what foresight would change.",
+  "caveats": "(1) Statistics: the ± values in Tables 1-2 are not defined and seeds are not reported. Seven per-suite entries in Table 3 (96.1; 97.9, 94.5; 97.9, 99.7, 97.3, 94.7) are not multiples of 0.2, so they cannot be single 500-trial results, and the width-1024 row averages to 97.35 from its printed entries against the printed 97.36; the number of trials or runs behind the probe rows is unknown. By my binomial arithmetic the headline gains and the two decisive controls are 2-3 standard errors; the claims that pure fine-tuning 'slightly hurts' and that 6+6 blocks still help, and the depth and width effects, are within noise. (2) Baselines: on LIBERO the reference is the authors' reproduction, 0.65 below the released Fast-WAM number; the RoboTwin Fast-WAM row is cited to the original paper and is not labelled reproduced (yet carries a ± value), so it is unclear whether that comparison shares one pipeline. (3) The teacher is never evaluated: no action error or success rate under the teacher mask and no statistics of the residual, so it is not shown that the teacher is better than the student. The teacher forward is fully detached, so no loss trains the action tokens to use future frames, and those frames are noised at an independently sampled level. The only evidence that the future matters is the shuffled-future control. (4) Figure 1 disagrees with the equations: its loss box lists three terms with an L1 residual loss and a cross-entropy action loss and names the adapter g_theta, while Eqs. 6-10 give four squared-error terms and g_phi; the code was not checked. (5) Not reported: the starting checkpoint of the fine-tuning (a trained Fast-WAM is implied by the fine-tuning wording, the adapter-only variant and the zero-initialised adapter) and the baseline's total training budget; adapter parameter count; replan interval; the meaning of 'cached-context' and 'prompt-mode'; per-task RoboTwin results; any out-of-distribution or real-robot test. (6) The title says 'zero-cost' while the measured overhead is 5.15%; the latency rows for the imagination variants are projections, not measurements. (7) I did not open the code repository.",
+  "benchmark_notes": "LIBERO (Spatial, Object, Goal, Long; one model per suite trained on 500 demonstrations over 10 tasks; 500 trials per suite) and RoboTwin 2.0 multi-task (2,500 clean-scene and 25,000 randomized-scene demonstrations, 'more than 50 tasks', 100 trials per task in each of the Clean and Randomized conditions). Only averages are given: no per-task RoboTwin table, no perturbation or out-of-distribution test, no real robot. Both benchmarks are near saturation for this model family (97-98% and 92-93%), so one-point differences sit at the edge of the evaluation noise. Signs of heterogeneity are weak: the LIBERO gain is concentrated in Goal (+2.6) and Spatial (+1.6), while Long, the lowest-scoring suite, gains 0.6 and Object loses 0.2; on RoboTwin the Randomized condition gains less (+0.91) than Clean (+1.23). As used here, neither benchmark helps to show a benefit of state-adaptive compute.",
+  "code_url": "github.com/PengchengFang-cs/PFD (stated in the abstract; not opened)",
+  "weights_url": "not stated",
+  "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_efficiency/2604.25859.md"
+}

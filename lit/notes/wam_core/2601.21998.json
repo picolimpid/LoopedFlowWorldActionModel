@@ -1,0 +1,77 @@
+{
+ "id": "2601.21998",
+ "title": "Causal World Modeling for Robot Control",
+ "authors": "Lin Li, Qihang Zhang, Yiming Luo (equal contribution), Shuai Yang, Ruilin Wang, Fei Han, Mingrui Yu, Zelin Gao, Nan Xue, Xing Zhu, Yujun Shen, Yinghao Xu. No affiliation is printed in the arXiv PDF; the project pages (technology.robbyant.com, github.com/robbyant) belong to Robbyant. The RSS proceedings page has a slightly different list (adds Luyao Zhang, Boyu Zhou and Mingyu Ding; Fei Han is not on it).",
+ "date": "2026-03-22 (arXiv v2, the version read; v1 is dated 2026-01-29)",
+ "venue": "RSS 2026 (Robotics: Science and Systems XXII, Sydney, July 2026). Not named in the PDF or the arXiv comment; confirmed from the project's accepted-paper index (lit/venues, rss-2026) and the proceedings page https://www.roboticsproceedings.org/rss22/p016.html (DOI 10.15607/RSS.2026.XXII.016), where the method is called CauVA. The version read is arXiv v2.",
+ "peer_reviewed": true,
+ "read_extent": "Full main text of arXiv v2 (Sections 1-6) and Appendix A with Tables S1-S7, from the pdftotext file; Figures 1, 5, 7-10 and Table 3 checked on PDF page images; reference list skimmed. The paper has no appendix on implementation details, latency or limitations. Outside the paper, fetched 2026-12-09: the arXiv API entry, the RSS proceedings page, and from github.com/robbyant/lingbot-va the README, three config files, the inference loop in wan_va_server.py and the KV-cache code in modules/model.py. Not read: the RSS camera-ready PDF, the Hugging Face model cards, the rest of the code. Nothing was run and no weights were downloaded.",
+ "tldr": "LingBot-VA (called CauVA in the RSS version) is a 5.3B autoregressive video-action model built on Wan2.2-5B: per chunk it denoises future video latents, then the matching actions, and keeps the real history in a KV cache. Every loop count is a fixed constant (paper: 3 video and 10 action steps, K=4) and the paper has no ablation of step counts, stop point or chunk size. Open code and RoboTwin / LIBERO-Long checkpoints make it a candidate inference-only testbed, but the released configs (25 video and 50 action steps) and the 'shared backbone' checkpoints do not match the paper's description.",
+ "loop_levels": "L1: video flow matching, 3 Euler steps stopped at s=0.6 with CFG 5.0, and action flow matching, 10 steps with CFG 1.0 (Section 4.2). L2: autoregressive chunks of K=4 latent frames with 4 actions per frame, with a KV cache of the real observation and action history (Section 3.3, Algorithm 1). L3: a replan from a real observation at every chunk; the async mode adds one forward-dynamics pass per chunk that re-imagines the executing chunk (Algorithm 2). L4: none.",
+ "compute_decider": "Fixed schedule. Chunk size, step counts and the video stop point are constants chosen by the authors; there is no internal signal, learned gate or external model, so the decision costs nothing. The repository sets the same knobs as config constants (RoboTwin: num_inference_steps=25, action_num_inference_steps=50, video_exec_step=-1, frame_chunk_size=2, action_per_frame=16, attn_window=72).",
+ "key_numbers": [
+  {
+   "claim": "RoboTwin 2.0 (50 tasks) average success, Easy / Hard: LingBot-VA 92.93 / 91.55; Motus 88.7 / 87.0; pi0.5 82.7 / 76.8; X-VLA 72.9 / 72.8 (taken from the Motus paper); pi0 65.9 / 58.4. Trials per task not reported.",
+   "where": "Table 1"
+  },
+  {
+   "claim": "RoboTwin by task horizon, LingBot-VA Easy / Hard: horizon 1 94.18 / 93.56; horizon 2 90.35 / 86.95; horizon 3 93.22 / 93.28. Group sizes are 30 / 15 / 5 tasks (my count from Table S1).",
+   "where": "Table 1; Table S1"
+  },
+  {
+   "claim": "LIBERO: Spatial 98.5 +- 0.3, Object 99.6 +- 0.3, Goal 97.2 +- 0.2, Long 98.5 +- 0.5, average 98.5; 3 seeds x 500 trials per suite.",
+   "where": "Table 2; Section 4.3.2"
+  },
+  {
+   "claim": "Deployment ablation on RoboTwin Easy (all / horizon 1 / 2 / 3): synchronous baseline 92.9 / 94.2 / 90.4 / 93.2; FDM-grounded async 90.4 / 92.5 / 87.7 / 85.6; naive async (stale imagined chunk kept in the cache) 74.3 / 83.3 / 70.3 / 32.9.",
+   "where": "Table 3"
+  },
+  {
+   "claim": "Fine-tuning from Wan2.2-5B without the robot pretraining: 80.6 / 84.9 / 76.3 / 67.6 (RoboTwin Easy, all / horizon 1 / 2 / 3).",
+   "where": "Table 3"
+  },
+  {
+   "claim": "Async is said to complete tasks 2x faster than sync at comparable success; no latency in ms, control rate or inference hardware is reported anywhere.",
+   "where": "Section 4.4 (text only)"
+  },
+  {
+   "claim": "Inference settings: Euler solver, 3 video steps integrating to s=0.6, 10 action steps to s=1.0, video CFG 5.0, action CFG 1.0; deployment chunk K=4 with 4 actions per video frame; training noise augmentation with p=0.5 and s_aug in [0.5, 1].",
+   "where": "Section 4.2; Section 3.3; Eq. 10"
+  },
+  {
+   "claim": "Model: Wan2.2-5B video stream with 30 layers and width 3072; action stream with 30 layers and width 768, about 350M parameters; 5.3B parameters in total; 192 tokens per frame; pretraining on about 16K hours of robot data for 1.4T tokens.",
+   "where": "Sections 4.1-4.2"
+  },
+  {
+   "claim": "Hardest RoboTwin tasks for LingBot-VA (Easy / Hard): Hanging Mug 40 / 28, Turn Switch 44 / 45, Place Can Basket 81 / 84, Open Microwave 82 / 86; 30 of 50 tasks are at 95 or above on Easy and 30 on Hard (my count).",
+   "where": "Table S1"
+  },
+  {
+   "claim": "Real robot, 6 tasks x 20 trials, 50 demonstrations per task: mean success 59.2 against 39.2 for pi0.5, mean progress score 79.2 against 65.4; LingBot-VA per-task success ranges from 35 (Fold Clothes) to 75 (Make Breakfast).",
+   "where": "Figure 1; Appendix A, Tables S2-S7"
+  },
+  {
+   "claim": "Sample efficiency on RoboTwin Easy, LingBot-VA against pi0.5: 46.6 / 36.3 with 5 demonstrations, 58.2 / 50.7 with 10, 74.2 / 70.5 with 25, 84.6 / 81.2 with 50 (axis labelled progress score).",
+   "where": "Figure 8a"
+  },
+  {
+   "claim": "Memory tasks, success of LingBot-VA against pi0.5: Wipe Plate 100 / 47, Search Box 100 / 50; trial counts not reported.",
+   "where": "Figure 9"
+  },
+  {
+   "claim": "Released configs (repository, not the paper). RoboTwin evaluation config: num_inference_steps=25, action_num_inference_steps=50, video_exec_step=-1 (early stop off), frame_chunk_size=2, action_per_frame=16, attn_window=72, guidance_scale=5. LIBERO: 20 and 50 steps, frame_chunk_size=4, action_per_frame=4, attn_window=30. The KV cache is a fixed-size pool that evicts the oldest entries. README: about 24 GB VRAM for single-GPU RoboTwin evaluation with the VAE and text encoder offloaded to CPU.",
+   "where": "github.com/robbyant/lingbot-va, main branch fetched 2026-12-09: wan_va/configs/va_robotwin_cfg.py, va_libero_cfg.py, evaluation/robotwin/launch_server.sh, wan_va/modules/model.py, README"
+  }
+ ],
+ "q1": "Not done. Every loop count is a constant. What it offers Q1: training samples the chunk size (Section 3.3 says e.g. [1, 8], Section 4.2 says [1, 4]) and noises the video history to s in [0.5, 1], so chunk length (which is also the replan interval) and the video stop point could be varied per chunk at inference without retraining, and the repository exposes these and the step counts as config values (per-chunk switching is untested). Missing, and needed first: success as a function of video steps, stop point, action steps and K, per task. Controls it forces: fixed schedules at equal mean compute (the paper's 3 + 10 steps and the repository's 25 + 50), and random and periodic schedules as in KIWI. Aggregate headroom is small (30 of 50 RoboTwin tasks at 95 or above), so a gain would have to be compute saved at equal success, or success on the hard tail.",
+ "q2": "Not done as a decision. The KV cache is exact reuse of the keys and values of past chunks (standard autoregressive caching); within a chunk every denoising step recomputes all new tokens, and imagined frames are replaced by real observations in the cache. Relevant evidence: in async mode, keeping the stale imagined chunk in the cache (naive async) gives 74.3 on RoboTwin Easy against 90.4 when a forward-dynamics pass re-imagines that chunk from the latest real observation, and 32.9 against 85.6 on horizon-3 tasks (Table 3). Careless reuse of cached imagined content is therefore harmful, mostly on long tasks, and a stale-reuse control is mandatory. Open: a per-chunk decision on whether the re-grounding pass (a whole extra video loop) is needed; the paper always runs it.",
+ "q3": "Not done. No weight edits of any kind. The paper's way to tolerate fewer video steps is training-time noise augmentation of the video history (p=0.5, s_aug in [0.5, 1], Eq. 10), with no on/off ablation. That trained tolerance is the baseline a gradient-free rewrite has to beat on this model. Remaining room is more likely in the action loop (10 steps in the paper, 50 in the released config) or in stopping below s=0.5, which is outside the trained range.",
+ "threat": 1,
+ "threat_why": "Context and candidate testbed only. It sets all loop counts by hand (no per-state decision, Q1), uses a standard KV cache with no skip decision (Q2), and gets tolerance to fewer video steps from training, not from weight rewrites (Q3). The fixed partial-denoising schedule and the naive-async ablation are baselines and controls for us, not prior art for the idea.",
+ "lasting": "The open checkpoints and the causal chunked design with a KV cache are likely to stay in use as a base model. The benchmark margins are weaker evidence: LIBERO is saturated, most RoboTwin tasks are near ceiling, FAR reaches similar scores with no imagination, and the paper has no experiment showing that the imagined video is needed for the actions.",
+ "caveats": "(1) No ablation of video or action step counts, stop point, chunk size, cache length, noise augmentation, or of removing video prediction; the AR-versus-bidirectional row announced in the caption of Table 3 is absent. (2) Inference settings conflict inside the paper (stop at s=0.5 in Section 3.3 and Algorithm 1, s=0.6 in Section 4.2; chunk size sampled from [1, 8] in Section 3.3, [1, 4] in Section 4.2) and with the released configs (25 video and 50 action steps, early stop off), so the setting behind Table 1 is unverified. (3) The released checkpoints are labelled 'shared backbone' and the README announces a 'separated version' for later, so they may not be the dual-stream model the paper describes; I read only the README, three config files, the inference loop and the KV-cache code, did not open the model cards, and ran nothing. (4) No latency, control rate or hardware; the '2x faster' async claim has no table. (5) RoboTwin trials per task are not reported; horizon-3 results rest on 5 tasks; the baseline row of Table 3 is not labelled sync (inferred from the text); the ablation text quotes 92.10 / 91.12 where the tables give 92.9 / 91.55, and describes a fine-tuning setup (50 demonstrations, 3K steps) different from the main RoboTwin setup (50K steps). (6) Real robot: 20 trials per task; pi0.5 has the higher progress score on Fold Clothes (62.9 against 48.8) although the text claims all six tasks; the success column of Table S2 does not follow the stated rule (trials with failed steps are marked successful). (7) The version read is arXiv v2; the RSS camera-ready (method renamed CauVA, slightly different author list) was not read and may differ. (8) Figures 9 and 10: trial counts not reported, and Figure 10 has no numbers.",
+ "benchmark_notes": "RoboTwin 2.0: 50 bimanual tasks, multi-task training on 2,500 clean demonstrations (50 per task) plus 25,000 heavily randomized ones (500 per task) for 50K steps; evaluated as Easy (fixed initial configurations) and Hard (randomized poses and layouts); tasks grouped by horizon 1 / 2 / 3 (30 / 15 / 5 tasks, my count). Heterogeneity: 30 of 50 tasks at 95 or above, a few hard ones (Hanging Mug 40 / 28, Turn Switch 44 / 45), and the async penalty concentrated on horizon-3 tasks. LIBERO (4 suites, 3 seeds x 500 trials per suite) is saturated at 98.5. Practical points from the README, not the paper: a RoboTwin post-trained checkpoint and a LIBERO-Long one are released; RoboTwin evaluation needs Vulkan and about 24 GB VRAM, with server and client on the same machine; the README pins torch 2.9.0 with CUDA 12.6 wheels, which would need a CUDA 12.8+ build on the project's Blackwell cards.",
+ "code_url": "https://github.com/robbyant/lingbot-va (stated on page 1; project page https://technology.robbyant.com/lingbot-va)",
+ "weights_url": "https://huggingface.co/robbyant/lingbot-va (stated on page 1). The repository README (fetched 2026-12-09) lists robbyant/lingbot-va-base, robbyant/lingbot-va-posttrain-robotwin and robbyant/lingbot-va-posttrain-libero-long, all labelled 'shared backbone'.",
+ "note_path": "/mnt/disk1/hanqim2/loopworldmodel/lit/notes/wam_core/2601.21998.md"
+}

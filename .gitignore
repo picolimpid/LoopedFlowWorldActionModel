@@ -1,0 +1,18 @@
+# secrets and local state
+.env
+*.env
+.cache/
+__pycache__/
+*.pyc
+# large or re-fetchable files
+lit/pdf/
+lit/txt/
+data/
+models/
+runs/**/checkpoints/
+*.safetensors
+*.pt
+*.ckpt
+*.bin
+logs/
+tmp/

@@ -166,12 +166,15 @@ or lower pooled latency with a paired 95% interval excluding 0. Final rows use t
 Arm A (about 7,900), split by base task from any training data; non-inferiority margin 2 points (the interval
 half-width there is 1-1.8 points); results by shift type.
 
-## Driving extension (optional, after the robotics result)
+## Driving extension (hand-off code in `driving/`)
 
-LoopDrive on NAVSIM navhard at 8 / 10 / 12 / 15 encoder loops. The planner is deterministic and scenes are single
-shots, so the per-scene oracle headroom costs four passes over 5,912 scenes. Then: can a judge looking at the front
-camera rank scenes by needed depth, and does it give the hazard version of a ReactNAV pair more loops than the
-original? This tests ranking of long-tail scenes; it is not a latency claim. Needs about 168 GB of downloads.
+LoopDrive on NAVSIM v2 navhard at 8 / 10 / 12 / 15 encoder loops. The planner is deterministic and scenes are single
+shots, so the hindsight headroom of a per-scene loop count costs four passes over 5,912 scenes. Then: can a judge
+looking at the front camera pick the scenes that need more loops better than a placebo? This tests ranking of
+long-tail scenes; it is not a latency claim. The official score couples scenes inside 225 groups, so loop counts
+are chosen per group and the sample is small. The code is written for a collaborator to run (user's decision,
+2026-12-09); its analysis part is tested on synthetic data, its data-facing scripts are not run. With LoopDrive
+the data is about 41 GB, not the 168 GB estimated earlier for SimWAM (which also reads the test-split cameras).
 
 ## Risks
 
@@ -193,4 +196,4 @@ original? This tests ranking of long-tail scenes; it is not a latency claim. Nee
 | GPUs: one or two A6000 on server01 (not cards 0, 2), about 80 CPU cores for simulators; server03 two cards for RoboCasa-GR1 only | - |
 | Jev API key (optional): about US$0.00005 per two-frame decision, under US$5 for the whole plan | key needed |
 | GPT-6 Astra with the Unifiedmodel-Rewrite key (optional reference rows) | cap US$20 |
-| Driving extension | about 168 GB |
+| Driving extension (run by a collaborator) | about 41 GB with LoopDrive |

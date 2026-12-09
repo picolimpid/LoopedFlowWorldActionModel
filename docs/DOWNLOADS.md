@@ -14,6 +14,7 @@ Everything is under `/mnt/disk1/hanqim2/`. Paths are relative to the repository 
 | OSMesa libraries | `/mnt/disk1/hanqim2/envs/lwam_osmesa` | 0.37 GB | conda-forge | software rendering on server01 | end of project |
 
 Planned, not downloaded yet: LIBERO-Plus assets (6.4 GB) for Arm A; RoboCasa-GR1 (about 21 GB) only if Arm A
-reaches it. The driving data (about 168 GB) is **not** downloaded here: `driving/` holds code for a collaborator.
+reaches it. The driving data (about 41 GB for LoopDrive on navhard) is **not** downloaded here: `driving/` holds code for a
+collaborator.
 
 Removed so far: about 6 GB of repositories cloned for the feasibility checks (2026-12-09).

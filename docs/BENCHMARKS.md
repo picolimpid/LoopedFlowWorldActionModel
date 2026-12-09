@@ -93,5 +93,6 @@ SAGE-Drive. Driving is therefore a test of whether a judge can *rank* scenes by 
 | LIBERO-Plus assets | 6.4 GB |
 | RoboCasa-GR1 assets | 4.0 GB |
 | **Robotics total** | **about 32 GB** |
-| NAVSIM navhard + test cameras + logs + maps; LoopDrive checkpoints | about 168 GB |
+| NAVSIM navhard + logs + maps; LoopDrive checkpoints (LoopDrive reads stage-one cameras from the navhard package; unverified) | about 41 GB |
+| the same plus the test-split cameras, which SimWAM's navhard script reads | about 168 GB |
 | SimWAM checkpoint + Wan2.2-TI2V-5B (optional) | 46 GB |

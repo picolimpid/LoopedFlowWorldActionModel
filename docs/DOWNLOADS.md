@@ -12,9 +12,18 @@ Everything is under `/mnt/disk1/hanqim2/`. Paths are relative to the repository 
 | Instruction embeddings | `data/text_cache/` | 41 MB | computed here | evaluation | end of project |
 | Python environment (simulators, torch 2.7.1+cu128) | `/mnt/disk1/hanqim2/envs/lwam_sim` | 8.2 GB | pip | everything | end of project |
 | OSMesa libraries | `/mnt/disk1/hanqim2/envs/lwam_osmesa` | 0.37 GB | conda-forge | software rendering on server01 | end of project |
+| LIBERO-Plus code, task files and assets (457,675 files) | `ext/LIBERO-plus/` | 9.7 GB | github.com/sylvestf/LIBERO-plus at 4976dc3 (no licence file); assets from huggingface.co/datasets/Sylvest/LIBERO-plus (card: MIT) | Arm A (shifted scenes) | Arm A and Arm B are finished |
+| ImageMagick | `/mnt/disk1/hanqim2/envs/lwam_magick` | 0.58 GB | conda-forge | LIBERO-Plus sensor-noise cases (`wand`) | with LIBERO-Plus |
+| Python 3.11 for server03, and the twin env that uses it | `/mnt/disk1/hanqim2/envs/lwam_py311`, `envs/lwam_sim_s3` (links only) | 0.18 GB | conda-forge | running `lwam_sim` on server03, whose system Python is 3.12 | end of project |
+| Calibration observations (5,068 queries of the fixed model on new initial states) | `data/states/` | 0.77 GB | computed here | Arm C fits | Arm C is finished |
 
-Planned, not downloaded yet: LIBERO-Plus assets (6.4 GB) for Arm A; RoboCasa-GR1 (about 21 GB) only if Arm A
-reaches it. The driving data (about 41 GB for LoopDrive on navhard) is **not** downloaded here: `driving/` holds code for a
-collaborator.
+Planned, not downloaded yet: RoboCasa-GR1 (about 21 GB) only if Arm A reaches it. The driving data (about 41 GB for
+LoopDrive on navhard) is **not** downloaded here: `driving/` holds code for a collaborator. `wand` and `scikit-image`
+were added to `envs/lwam_sim` for LIBERO-Plus.
 
-Removed so far: about 6 GB of repositories cloned for the feasibility checks (2026-12-09).
+Removed so far (all 2026-12-09):
+- about 6 GB of repositories cloned for the feasibility checks;
+- the LIBERO-Plus archive `assets.zip` (6.4 GB) after extraction;
+- `lit/pdf/` (234 arXiv PDFs, 1.8 GB): the text versions in `lit/txt/` and the notes stay, and
+  `scripts/fetch_arxiv.py` fetches any of them again;
+- the conda package archives this project's installs left in `/mnt/disk1/hanqim2/.conda/pkgs` (0.23 GB).

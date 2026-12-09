@@ -33,6 +33,27 @@ def classification():
     return table
 
 
+def stock_tasks():
+    """{suite: [task names of stock LIBERO]}, read from its source without importing it."""
+    import ast
+    source = (ROOT / 'ext/LIBERO/libero/libero/benchmark/libero_suite_task_map.py').read_text()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and node.targets[0].id == 'libero_task_map':
+            return ast.literal_eval(node.value)
+    raise ValueError('libero_task_map not found')
+
+
+def base_instruction(suite, name, _cache={}):
+    """The stock LIBERO instruction of a perturbed task (the released policies were trained on it): LIBERO-Plus names
+    a task <stock task name>_<perturbation>, and its own task.language keeps the perturbation suffix as words."""
+    if not _cache:
+        _cache.update(stock_tasks())
+    base = max((t for t in _cache[suite] if name == t or name.startswith(t + '_')), key=len)
+    if base[0].isupper():                     # LIBERO-10: <ROOM>_SCENE<n>_<instruction>
+        base = base[base.find('SCENE') + (8 if 'SCENE10' in base else 7):]
+    return ' '.join(base.split('_'))
+
+
 def make(a):
     table = classification()
     used = {tuple(c) for path in a.exclude for c in json.loads(Path(path).read_text())}
@@ -45,7 +66,8 @@ def make(a):
     for category in sorted({c for c, _ in pools}):
         for i, suite in enumerate(SUITES):
             n = a.per_category // len(SUITES) + (i < a.per_category % len(SUITES))
-            cases += [[suite, index] for index in sorted(rng.sample(pools[category, suite], n))]
+            pool = pools[category, suite]
+            cases += [[suite, index] for index in (pool if a.per_category == 0 else sorted(rng.sample(pool, n)))]
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(cases))
@@ -54,7 +76,8 @@ def make(a):
 
 
 def prompts(a):
-    from libero.libero import benchmark
+    from libero.libero import benchmark, get_libero_path
+    from libero.libero.envs import bddl_utils
     table = classification()
     cases = json.loads(Path(a.cases).read_text())
     seen = []
@@ -66,8 +89,13 @@ def prompts(a):
         for i in indices:
             task = suite.get_task(i)
             assert task.name == table[suite_name, i]['name'], (suite_name, i, task.name, table[suite_name, i]['name'])
-            if task.language not in seen:
-                seen.append(task.language)
+            if '_language_' in task.name:     # a rewritten instruction, stored in the BDDL
+                path = Path(get_libero_path('bddl_files')) / task.problem_folder / (task.name.split('_view_')[0] + '.bddl')
+                language = bddl_utils.get_problem_info(str(path))['language_instruction']
+            else:
+                language = base_instruction(suite_name, task.name)
+            if language not in seen:
+                seen.append(language)
     print('\n'.join(seen))
 
 
@@ -109,7 +137,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='command', required=True)
     q = sub.add_parser('make')
-    q.add_argument('--per-category', type=int, required=True)
+    q.add_argument('--per-category', type=int, required=True, help='0: every case')
     q.add_argument('--seed', type=int, default=0)
     q.add_argument('--exclude', nargs='*', default=[])
     q.add_argument('--out', required=True)

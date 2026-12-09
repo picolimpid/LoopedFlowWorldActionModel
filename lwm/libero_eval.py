@@ -107,10 +107,10 @@ def set_cameras(env, on):
         env.env.modify_observable(c, 'active', on)
 
 
-def sensor_noise(env, obs):
-    """LIBERO-Plus degrades the agent-view image inside ControlEnv.step and reset; an observation rendered outside
-    them (render-at-query) gets the same per-image operation here. Stock LIBERO: no change."""
-    level = getattr(env, 'noise', 0)
+def sensor_noise(level, obs):
+    """LIBERO-Plus degrades the agent-view image inside ControlEnv.step and reset (noise level 1-50, five kinds of
+    ten severities). With render-at-query the cameras are off during steps, so the wrapper's own noise is switched
+    off and the same per-image operation is applied here to the observations that are rendered."""
     if not level:
         return obs
     from PIL import Image
@@ -148,7 +148,14 @@ def run_task(ask, suite_name, task_id, args):
                                                 task.bddl_file),
                              camera_heights=RESOLUTION, camera_widths=RESOLUTION)
     env.seed(args.seed)
+    instruction = task.language
+    if PLUS:    # its task.language keeps the perturbation suffix of the file name as words
+        from lwm.plus_cases import base_instruction
+        instruction = env.language_instruction if '_language_' in task.name else base_instruction(suite_name, task.name)
     sparse = args.render == 'query'
+    noise_level = getattr(env, 'noise', 0) if sparse else 0
+    if noise_level:
+        env.noise = 0
     episodes, records = [], []
     try:
         for episode in range(args.trials):
@@ -170,10 +177,10 @@ def run_task(ask, suite_name, task_id, args):
                 if not pending:
                     if sparse:
                         set_cameras(env, True)
-                        obs = sensor_noise(env, env.env._get_observations(force_update=True))
+                        obs = sensor_noise(noise_level, env.env._get_observations(force_update=True))
                         set_cameras(env, False)
                     image, state = observation(obs)
-                    chunk = ask(dict(image=image, state=state, instruction=task.language, seed=args.seed,
+                    chunk = ask(dict(image=image, state=state, instruction=instruction, seed=args.seed,
                                      loops=args.loops, steps=args.steps))
                     pending = to_libero_actions(chunk)[:EXECUTED_ACTIONS].tolist()
                     if args.save_queries:
@@ -193,15 +200,18 @@ def run_task(ask, suite_name, task_id, args):
         path.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(path, episode=np.array([r[0] for r in records]), query=np.array([r[1] for r in records]),
                             image=np.stack([r[2] for r in records]), state=np.stack([r[3] for r in records]),
-                            success=np.array([e['success'] for e in episodes]), instruction=task.language,
+                            success=np.array([e['success'] for e in episodes]), instruction=instruction,
                             suite=suite_name, task=task_id)
-    return dict(suite=suite_name, task=task_id, name=task.name, instruction=task.language, seed=args.seed, model=args.model,
+    return dict(suite=suite_name, task=task_id, name=task.name, instruction=instruction, seed=args.seed, model=args.model,
                 loops=args.loops, steps=args.steps, render=args.render,
                 successes=sum(e['success'] for e in episodes), trials=len(episodes), episodes=episodes)
 
 
 def worker(index, args, todo, requests, reply):
     os.environ['CUDA_VISIBLE_DEVICES'] = ''
+    if os.environ.get('MUJOCO_GL') == 'egl':    # render on one of this run's cards, never on another one
+        gpus = args.gpus.split(',')
+        os.environ['MUJOCO_EGL_DEVICE_ID'] = gpus[index % len(gpus)]
     import torch
     torch.set_num_threads(1)
 

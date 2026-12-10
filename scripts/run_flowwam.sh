@@ -3,8 +3,8 @@
 # one after another, stop the server. Nothing holds the card after the last task.
 #   scripts/run_flowwam.sh <gpu> <port> <tag> <episodes> <task> [<task> ...]
 # Environment: VIDEO_INFERENCE_STEPS (25), ACTION_INFERENCE_STEPS (50), ACTION_COND_SIGMA (0.0), EXECUTE_WINDOW (25),
-# SEED (0), WAIT_PID=<pid> waits for that process to exit first, START_SERVER=<script> replaces FlowWAM's own
-# inference/start_server.sh (same environment variables).
+# SEED (0), WAIT_PID=<pid> waits for that process to exit first, LWM_SERVER=1 serves with lwm/flowwam_server.py
+# (query times in the log; LWM_VIDEO_STOP=<m> stops the video schedule after m steps).
 # Logs: logs/flowwam/<tag>/server.log and <task>.log; RoboTwin writes ext/RoboTwin/eval_result/<task>/flowwam/...
 # Local changes in ext/RoboTwin (stable_2.0): script/eval_policy.py takes the number of episodes from
 # ROBOTWIN_TEST_NUM; envs/_base_task.py and script/test_render.py take the ray-tracing denoiser from ROBOTWIN_DENOISER.
@@ -22,7 +22,13 @@ cd "$R/ext/FlowWAM" || exit 1
 (
   export PYTHON=$base/.conda/envs/flowwam/bin/python3.10 CUDA_VISIBLE_DEVICES=$gpu PORT=$port
   export CHECKPOINT=checkpoints/flowwam_robotwin.safetensors ACTION_NORM_PATH=checkpoints/flowwam_robotwin_action_norm_stats.npz
-  exec bash "${START_SERVER:-inference/start_server.sh}"
+  if [ -n "${LWM_SERVER:-}" ]; then    # the same launcher with lwm/flowwam_server.py as the server (timing, LWM_VIDEO_STOP)
+    export LOCAL_MODEL_PATH=$R/ext/FlowWAM/inference/models
+    sed "s#\"\${SCRIPT_DIR}/flow_action_server.py\"#\"$R/lwm/flowwam_server.py\"#" inference/start_server.sh > "$log/start_server.sh"
+    grep -q "lwm/flowwam_server.py" "$log/start_server.sh" || { echo "could not rewrite start_server.sh"; exit 1; }
+    exec bash "$log/start_server.sh"
+  fi
+  exec bash inference/start_server.sh
 ) > "$log/server.log" 2>&1 &
 server=$!
 stop_server() { pkill -P $server 2>/dev/null; kill $server 2>/dev/null; sleep 5; pkill -9 -P $server 2>/dev/null; kill -9 $server 2>/dev/null; }

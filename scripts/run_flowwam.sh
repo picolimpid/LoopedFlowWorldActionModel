@@ -3,10 +3,12 @@
 # one after another, stop the server. Nothing holds the card after the last task.
 #   scripts/run_flowwam.sh <gpu> <port> <tag> <episodes> <task> [<task> ...]
 # Environment: VIDEO_INFERENCE_STEPS (25), ACTION_INFERENCE_STEPS (50), ACTION_COND_SIGMA (0.0), EXECUTE_WINDOW (25),
-# SEED (0), WAIT_PID=<pid> waits for that process to exit first, SERVER=<python file> runs another server script
-# with the same arguments (default: FlowWAM's own inference/flow_action_server.py).
+# SEED (0), WAIT_PID=<pid> waits for that process to exit first, START_SERVER=<script> replaces FlowWAM's own
+# inference/start_server.sh (same environment variables).
 # Logs: logs/flowwam/<tag>/server.log and <task>.log; RoboTwin writes ext/RoboTwin/eval_result/<task>/flowwam/...
-# ext/RoboTwin/script/eval_policy.py has one local change: the number of episodes is ROBOTWIN_TEST_NUM.
+# Local changes in ext/RoboTwin (stable_2.0): script/eval_policy.py takes the number of episodes from
+# ROBOTWIN_TEST_NUM; envs/_base_task.py and script/test_render.py take the ray-tracing denoiser from ROBOTWIN_DENOISER.
+# The benchmark's OIDN denoiser has no device on server03 (the frames stay noisy), so this script uses OptiX.
 cd "$(dirname "$0")/.." || exit 1
 R=$(pwd)
 gpu=$1; port=$2; tag=$3; episodes=$4; shift 4
@@ -20,11 +22,12 @@ cd "$R/ext/FlowWAM" || exit 1
 (
   export PYTHON=$base/.conda/envs/flowwam/bin/python3.10 CUDA_VISIBLE_DEVICES=$gpu PORT=$port
   export CHECKPOINT=checkpoints/flowwam_robotwin.safetensors ACTION_NORM_PATH=checkpoints/flowwam_robotwin_action_norm_stats.npz
-  if [ -n "${SERVER:-}" ]; then export PYTHONPATH="$R:$R/ext/FlowWAM/inference:$R/ext/FlowWAM${PYTHONPATH:+:$PYTHONPATH}" LWM_FLOWWAM_SERVER="$SERVER"; fi
   exec bash "${START_SERVER:-inference/start_server.sh}"
 ) > "$log/server.log" 2>&1 &
 server=$!
-trap 'kill $server 2>/dev/null; sleep 3; kill -9 $server 2>/dev/null' EXIT
+stop_server() { pkill -P $server 2>/dev/null; kill $server 2>/dev/null; sleep 5; pkill -9 -P $server 2>/dev/null; kill -9 $server 2>/dev/null; }
+trap stop_server EXIT
+trap 'exit 143' TERM INT
 echo "== $(date '+%F %T') server pid $server on gpu $gpu port $port (video ${VIDEO_INFERENCE_STEPS:-25}, action ${ACTION_INFERENCE_STEPS:-50} steps)"
 for _ in $(seq 180); do
   grep -qi "server ready\|serving on" "$log/server.log" && break
@@ -34,6 +37,7 @@ done
 grep -qi "server ready\|serving on" "$log/server.log" || { echo "server not ready after 30 min"; exit 1; }
 export PATH=$base/.conda/envs/robotwin/bin:$PATH PYTHON=$base/.conda/envs/robotwin/bin/python3.10
 export ROBOTWIN_ROOT=$R/ext/RoboTwin ROBOTWIN_TEST_NUM=$episodes
+export ROBOTWIN_DENOISER=${ROBOTWIN_DENOISER:-optix} PYTHONUNBUFFERED=1
 export VK_ICD_FILENAMES=/etc/vulkan/icd.d/nvidia_icd.json __EGL_VENDOR_LIBRARY_DIRS=/usr/share/glvnd/egl_vendor.d
 export SERVER_HOST=127.0.0.1 SERVER_PORT=$port EXECUTE_WINDOW=${EXECUTE_WINDOW:-25}
 for task in "$@"; do

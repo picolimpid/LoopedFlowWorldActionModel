@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# One FlowWAM configuration on the 10-task RoboTwin subset, as 4 parallel streams (server + simulator each) on one card.
+#   scripts/run_flowwam_config.sh <gpu> <tag> <episodes>      (run on server03; returns at once, streams run detached)
+# Environment as scripts/run_flowwam.sh (VIDEO_INFERENCE_STEPS, ACTION_INFERENCE_STEPS, ACTION_COND_SIGMA, START_SERVER,
+# WAIT_PID). Logs: logs/flowwam/<tag>_s<i>/ and logs/s3_flowwam_<tag>_s<i>.log. Table: scripts/flowwam_table.py.
+cd "$(dirname "$0")/.." || exit 1
+gpu=$1; tag=$2; episodes=$3
+streams=("adjust_bottle turn_switch press_stapler" "beat_block_hammer rotate_qrcode stamp_seal" \
+         "click_bell place_object_stand" "place_dual_shoes move_stapler_pad")
+for i in 0 1 2 3; do
+  port=$((8100 + 100 * gpu + 10 * i + ${PORT_OFFSET:-0}))
+  nohup setsid scripts/run_flowwam.sh "$gpu" "$port" "${tag}_s$i" "$episodes" ${streams[$i]} \
+      > "logs/s3_flowwam_${tag}_s$i.log" 2>&1 < /dev/null &
+done
+sleep 1; echo "started 4 streams of $tag on gpu $gpu"

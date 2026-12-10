@@ -19,10 +19,12 @@ Everything is under `/mnt/disk1/hanqim2/`. Paths are relative to the repository 
 | Perturbed observations (420 LIBERO-Plus cases, 11,464 queries of the fixed model) | `data/states/plus_guard_fixed_k4_n2/` | 1.7 GB | computed here | guard of the pass rule, SHIFT records of sessions | Arm C is finished |
 | The action expert as float32 tensors (what an edit may replace) | `runs/original.safetensors` | 0.4 GB | exported from the checkpoint | rewrite sessions | with the checkpoints |
 | `openai` Python package (with httpx) | in `envs/lwam_sim` | small | pip | the editor of rewrite sessions | end of project |
-| Wan2.2-TI2V-5B (DiT, VAE, UMT5-XXL encoder) for FlowWAM | `models/Wan-AI/Wan2.2-TI2V-5B/` | 34.2 GB | huggingface.co/Wan-AI/Wan2.2-TI2V-5B (`scripts/download_flowwam.sh`) | the FlowWAM test (user approved 2026-12-09, to run after the LIBERO queue, on the same two cards) | the FlowWAM test is finished |
+| Wan2.2-TI2V-5B (DiT, VAE, UMT5-XXL encoder) for FlowWAM | `models/Wan-AI/Wan2.2-TI2V-5B/` (its UMT5 encoder is also linked from `models/Wan2.1-T2V-1.3B/`, where the loader looks for it) | 34.2 GB | huggingface.co/Wan-AI/Wan2.2-TI2V-5B (`scripts/download_flowwam.sh`) | the FlowWAM test (user approved 2026-12-09, to run after the LIBERO queue, on the same two cards) | the FlowWAM test is finished |
 | FlowWAM RoboTwin checkpoint and action statistics | `models/FlowWAM/` | 13.3 GB | huggingface.co/YixiangChen/FlowWAM (Apache-2.0) | the FlowWAM test | with it |
 | FlowWAM code | `ext/FlowWAM/` | 2 MB | github.com/YixiangChen515/FlowWAM at 68abaa2 (Apache-2.0) | the FlowWAM test | with it |
-| RoboTwin 2.0 code and assets; envs `flowwam` and `robotwin` | `ext/RoboTwin/`, `/mnt/disk1/hanqim2/.conda/envs/{flowwam,robotwin}` | being set up; sizes to be filled in | github.com/RoboTwin-Platform/RoboTwin | the FlowWAM test | with it |
+| RoboTwin 2.0 code (branch `stable_2.0` at 13c3c47, the layout FlowWAM's policy package expects) with the `aloha-agilex` embodiments (0.9 GB) and objects (4.4 GB); background textures (11 GB, only for `demo_randomized`) not downloaded | `ext/RoboTwin/` | 5.5 GB | github.com/RoboTwin-Platform/RoboTwin; assets from its Hugging Face dataset | the FlowWAM test | with it |
+| Env for the FlowWAM server (torch 2.7.1+cu128) | `/mnt/disk1/hanqim2/.conda/envs/flowwam` | 7.3 GB | pip | the FlowWAM test | with it |
+| Env for RoboTwin (SAPIEN 3.0.0b1, mplib, curobo 0.7.8 built for sm_120, CUDA 12.8 compiler) | `/mnt/disk1/hanqim2/.conda/envs/robotwin` | 13 GB | pip, conda | the FlowWAM test | with it |
 
 Planned, not downloaded yet: RoboCasa-GR1 (about 21 GB) only if Arm A reaches it. The driving data (about 41 GB for
 LoopDrive on navhard) is **not** downloaded here: `driving/` holds code for a collaborator. `wand` and `scikit-image`

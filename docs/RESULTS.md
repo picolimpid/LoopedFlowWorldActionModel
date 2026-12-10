@@ -231,6 +231,7 @@ Two more rows on the 800 episodes of 3.3: the 1-loop Astra edit (video loop 2, h
 | 4 loops, unedited | 74.3 | 75.7 | 62.9 | 48.6 | **65.36** | |
 | 3 loops, unedited (video loops 2 3 4) | 64.3 | 65.7 | 61.4 | 32.9 | **56.07** | -9.29 (2.42) |
 | 3 loops, video loops 1 2 3 | 72.9 | 74.3 | 55.7 | 40.0 | **60.71** | -4.64 (2.44) |
+| 3 loops, video loops 1 2 3 + gain 1.3 | 75.7 | 75.7 | 67.1 | 48.6 | **66.79** | +1.43 (2.08) |
 | 2 loops, unedited (video loops 3 4) | 48.6 | 45.7 | 20.0 | 11.4 | **31.43** | -33.93 (2.97) |
 | 2 loops, Astra session a | 60.0 | 67.1 | 57.1 | 34.3 | **54.64** | -10.71 (2.55) |
 | 2 loops, B3 end map | 61.4 | 67.1 | 57.1 | 35.7 | **55.36** | -10.00 (2.80) |
@@ -251,9 +252,10 @@ Two more rows on the 800 episodes of 3.3: the 1-loop Astra edit (video loop 2, h
 - With 280 cases the repaired 2-loop rows cannot be ranked (standard errors of 2.2-2.6 points).
 - The alignment helps at 3 loops too: video loops 1 2 3 give 60.7 against 56.1 for the default, a paired
   difference of +4.64 (se 2.64).
-- Still to come: 3 loops with gain 1.3 and the per-loop step sizes of section 5 on these cases; the wall-clock time
-  per query for each number of loops on an otherwise idle card (the video pass runs its 4 loops in every row, so
-  fewer action loops save only part of a query).
+- **3 loops with the alignment and one gain match 4 loops under perturbation:** video loops 1 2 3 with gain 1.3
+  give 66.79, +1.43 (se 2.08) against 4 loops, with no weight changed. It is the only reduced budget that does.
+- Still to come: the wall-clock time per query for each number of loops on an otherwise idle card (the video pass
+  runs its 4 loops in every row, so fewer action loops save only part of a query).
 
 ## 4. Question 2: skipping a loop, and which loop (`lwm.skip_signal`, offline)
 
@@ -332,6 +334,17 @@ Full table: `results/loopflow/depth_steps.txt`.
 - The best gains found so far (about 2.5-3.0 at 1 loop, 1.75 at 2, 1.3 at 3) follow 4/k, the step of an Euler
   integration over the same depth in k steps (4, 2, 1.33), from below. A step size per loop lowers the offline error a little further,
   and the best weights put the larger step on the last loop.
-- The differences are small against what closed loop could separate in section 3.3; three of these settings are
-  queued on the LIBERO-Plus cases, where the repaired budgets are still below 4 loops.
+- **In closed loop the step sizes give nothing.** On the 280 LIBERO-Plus cases (4 loops: 65.36):
+
+  | Row | Average | vs 4 loops (se) | vs one gain on the same loops (se) |
+  |---|---|---|---|
+  | 2 loops, video loops 2 3, gain 1.75 | 59.29 | -6.07 (2.58) | |
+  | 2 loops, video loops 2 3, steps 1.75, 1.75 | 61.43 | -3.93 (2.64) | +2.14 (2.67) |
+  | 2 loops, video loops 2 4, mix 1.5, 2.0 | 55.71 | -9.64 (2.49) | -3.57 (2.57), against loops 2 3 with gain 1.75 |
+  | 3 loops, video loops 1 2 3, gain 1.3 | 66.79 | +1.43 (2.08) | |
+  | 3 loops, video loops 1 2 3, steps 1.3, 1.3, 1.3 | 62.50 | -2.86 (2.02) | -4.29 (2.07) |
+
+  The setting with the lowest offline error (loops 2 4, mix 1.5, 2.0) is the worst of the three, and at 3 loops the
+  per-loop steps are 4.3 points below the single gain. As in section 3.3, offline differences of a few thousandths
+  of mae do not carry over; one gain per loop count stays the setting to use.
 

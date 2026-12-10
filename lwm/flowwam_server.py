@@ -9,6 +9,9 @@
    training labels noisy visual features: flow_action_train.py, "cond_timestep"). m = 0 skips video denoising: the
    features come from one pass over the current frame and noise. Without it the schedule runs to the end and the
    level is 0 (FlowWAM's default).
+3. LWM_KEEP_ON_GPU=1: every model stays on the card. FlowWAM's server moves the text encoder, the VAE and the video
+   model between CPU and GPU inside every query (diffsynth's VRAM management), which costs about 3 s per query; the
+   outputs are the same either way.
 """
 import os
 import statistics
@@ -23,6 +26,7 @@ import flow_action_server as fas   # noqa: E402
 
 STOP = os.environ.get('LWM_VIDEO_STOP')
 STOP = int(STOP) if STOP not in (None, '') else None
+KEEP = os.environ.get('LWM_KEEP_ON_GPU', '') not in ('', '0')
 _original = fas.rollout_and_predict_actions
 _tqdm = fas.tqdm
 _seconds = []
@@ -35,8 +39,12 @@ def _progress(iterable, desc=None, **kw):
 
 
 def rollout(**kw):
+    pipe = kw['pipe']
+    if KEEP and not getattr(pipe, '_lwm_kept', False):
+        pipe.load_models_to_device([name for name, _ in pipe.named_children()])
+        pipe.load_models_to_device = lambda *a, **k: None
+        pipe._lwm_kept = True
     if STOP is not None:
-        pipe = kw['pipe']
         pipe.scheduler.set_timesteps(kw.get('video_inference_steps', 25), shift=kw.get('sigma_shift', 5.0))
         timesteps = pipe.scheduler.timesteps
         kw['action_cond_sigma'] = float(timesteps[STOP]) if STOP < len(timesteps) else 0.0
@@ -57,5 +65,5 @@ fas.tqdm = _progress
 fas.rollout_and_predict_actions = rollout
 
 if __name__ == '__main__':
-    fas.log.info(f'lwm.flowwam_server: LWM_VIDEO_STOP={STOP}')
+    fas.log.info(f'lwm.flowwam_server: LWM_VIDEO_STOP={STOP} LWM_KEEP_ON_GPU={KEEP}')
     fas.main()

@@ -15,7 +15,10 @@
    69.1%; 91.25% on all 2,000 episodes, 4.4 points below 4 loops). With 2 loops the rewrites recover to 91-95% but do not beat alignment + gain (section 3.3). An editor
    LLM (three sessions, US$8.41) finds edits that pass the pre-set rule and is behind or level with the scripted fit.
 
-All numbers are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
+4. *FlowWAM (no loops; 25 video + 50 action denoising steps per query)* keeps its RoboTwin success rate with 1 video
+   step and 10 action steps: 92.0% against 90.5% on 10 tasks x 20 episodes (section 6).
+
+All numbers except section 6 are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
 (trained with 4 loops of the weight-tied core); "elastic" is LoopedWAM-E (trained to run with 1-4 loops). A budget is
 written (k, N): k core loops of the action pass, N denoising steps. Success rates are in percent. Unless a row says
 otherwise: server03 (RTX PRO 6000, EGL rendering at every simulator step), the benchmark's own initial states, the
@@ -348,3 +351,35 @@ Full table: `results/loopflow/depth_steps.txt`.
   per-loop steps are 4.3 points below the single gain. As in section 3.3, offline differences of a few thousandths
   of mae do not carry over; one gain per loop count stays the setting to use.
 
+## 6. FlowWAM on RoboTwin 2.0: how many denoising steps a query needs
+
+FlowWAM (arXiv 2607.13017) has no looped core; its repeated computation is the denoising: per query, 25 steps of the
+5B dual-stream video model (RGB and optical flow), one more pass to read its features, and 50 steps of the 780M
+action expert. This section runs the released RoboTwin checkpoint unchanged and cuts those steps.
+
+Setup: RoboTwin 2.0 (`stable_2.0`), `demo_clean`, 10 tasks x 20 episodes (adjust_bottle, turn_switch, press_stapler,
+beat_block_hammer, rotate_qrcode, stamp_seal, click_bell, place_object_stand, place_dual_shoes, move_stapler_pad;
+the paper's average over these 10 is 90.7%, over all 50 tasks 92.9%). Every row uses the same seeds per task, so
+differences are paired; standard errors are clustered by task. Two deviations from the benchmark: the ray-tracing
+denoiser is OptiX, because the benchmark's OIDN has no device on server03 and leaves the frames noisy; and 20
+episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/flowwam_table.py`.
+
+| Video + action steps | Episodes | Average | vs released setting (se) | Seconds per query |
+|---|---|---|---|---|
+| 25 video + 50 action steps (released setting) | 200 | **90.50** |  | 8.2 |
+| 25 + 10 | 200 | **89.00** | -1.50 (3.34) | 6.3 |
+| 5 + 50 | 200 | **92.50** | +2.00 (1.53) |  |
+| 10 + 10 | 200 | **88.00** | -2.50 (2.27) | 4.6 |
+| 5 + 10 | 200 | **88.00** | -2.50 (2.14) | 4.9 |
+| 2 + 10 | 200 | **90.00** | -0.50 (2.03) | 3.3 |
+| 1 + 10 | 200 | **92.00** | +1.50 (2.24) | 3.6 |
+
+- **The released setting reproduces:** 90.5% against the paper's 90.7% on these tasks.
+- **No reduction of steps is separable from the released setting.** One video step with 10 action steps gives 92.0%
+  (+1.5, se 2.2): 26 passes of the video model become 2 and 50 of the action expert become 10. With 200 episodes a
+  loss of about 4 points or less would not be seen.
+- Seconds per query are medians with one stream alone on the card (`scripts/time_flowwam.sh`,
+  `results/flowwam/query_seconds.txt`). About 3 s of every query is not denoising: the released server moves the
+  text encoder, the VAE and the video model between CPU and GPU inside each query. Times with the models kept on
+  the card, and rows that stop the 25-step video schedule early (after 10, 5 and 0 steps, telling the action expert
+  the noise level), are running.

@@ -36,7 +36,8 @@ Requests
         wall-clock seconds for one observation at a time (batch 1, after warm-up; median over records x repeats):
         "observe" (image encoding, the video pass that fills the key/value cache, text keys/values) and "act" for
         every number of loops and of denoising steps. Meaningful only on a card that runs nothing else.
-A side is {"name", "loops": k, "loop_slots": optional list, "gain": optional g, "file": optional path}. The file is
+A side is {"name", "loops": k, "loop_slots": optional list, "gain": optional g, "steps" / "mix": optional lists with
+one number per executed loop (see lwm.edits), "file": optional path}. The file is
 either an edit of lwm.edits (torch .pt: maps, gain, weight deltas) or replacement tensors for parameters of the
 action expert (.safetensors), which become weight deltas against the checkpoint.
 """
@@ -100,7 +101,8 @@ class Engine:
                 edit['weights'][name] = tensor.float() - original.float().cpu()
         elif path:
             loaded = torch.load(path, map_location='cpu', weights_only=False)
-            edit.update(maps=loaded.get('maps', {}), gain=loaded.get('gain'), weights=loaded.get('weights', {}))
+            edit.update(maps=loaded.get('maps', {}), gain=loaded.get('gain'), weights=loaded.get('weights', {}),
+                        steps=loaded.get('steps'), mix=loaded.get('mix'))
             if loaded.get('loops') == k:
                 edit['loop_slots'] = loaded['loop_slots']
             elif edit['maps']:
@@ -110,6 +112,11 @@ class Engine:
             edit['loops'] = len(edit['loop_slots'])
         if side.get('gain') is not None:
             edit['gain'] = float(side['gain'])
+        for key in ('steps', 'mix'):
+            if side.get(key):
+                edit[key] = [float(x) for x in side[key]]
+            if edit.get(key) and len(edit[key]) != len(edit['loop_slots']):
+                raise ValueError(f"{side['name']}: {key} needs one number per executed loop")
         return edit
 
     def batches(self, pools, ids):

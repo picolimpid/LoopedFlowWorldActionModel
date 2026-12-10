@@ -8,6 +8,11 @@ An edit is a plain dict (saved with torch.save):
     maps        {(step, r): (M [d, d], b [d])}: x <- x @ M + b after executed loop r (r = 0: after the pre blocks)
                 at denoising step `step`; step -1 means every step
     gain        None or g: x <- x_pre + g * (x - x_pre) after the last executed loop (x_pre: state after the pre blocks)
+    steps       optional, one number per executed loop: the loop's update is scaled before the next loop reads it,
+                x_r <- x_(r-1) + steps[r-1] * (F(x_(r-1)) - x_(r-1)) (the loops as Euler steps in depth, with a step
+                size each)
+    mix         optional, one number per executed loop: the loops run unchanged and the core's output is
+                x_pre + sum_r mix[r-1] * (x_r - x_(r-1)) (gain g is mix = [g] * k)
     weights     {parameter name in the action expert: tensor added to it}, active at every application (tied)
 Maps add parameters next to the model; weights change the model's own (tied) parameters.
 """
@@ -89,12 +94,21 @@ def edited_core(mot, tokens, freqs, tmod, context_mask, keys, values, mask, *, e
     if trace is not None:
         trace['pre'] = pre
     x = _map(x, edit, step, 0)
+    sizes, mix = edit.get('steps'), edit.get('mix')
+    mixed = x if mix else None
     for r, video_loop in enumerate(edit['loop_slots'], start=1):
+        before = x
         for j in range(CORE):
             x = run(PRE + j, PRE + CORE * (video_loop - 1) + j, x, r)
+        if sizes:
+            x = before + sizes[r - 1] * (x - before)
+        if mix:
+            mixed = mixed + mix[r - 1] * (x - before)
         if trace is not None:
             trace['loop'].append(x)
         x = _map(x, edit, step, r)
+    if mix:
+        x = mixed
     if edit.get('gain') is not None:
         x = pre + edit['gain'] * (x - pre)
     if trace is not None:

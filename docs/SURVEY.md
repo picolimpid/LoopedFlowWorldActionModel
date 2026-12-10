@@ -52,6 +52,17 @@ What this fixes for us: the loop count has a measured effect only where the benc
 (RoboCasa-GR1, LIBERO-Plus); on LIBERO and RoboTwin 2.0 it is within noise. The only per-state rule for L4 in a WAM
 is Looped-WAM's internal gate, and its paper has no random-depth control at matched mean depth.
 
+**Loop x flow check, 2026-12-09 (abstracts only; four web searches and two arXiv abstract queries).** Looped
+generators keep appearing outside robotics: Distill to Loop 2611.31977 distills a pretrained non-looped diffusion
+transformer into a looped student and treats each loop as one step of an ODE in depth (so higher-order solvers apply
+along depth); Mixture of Looped Modalities 2611.41582 gives each modality its own loop count and finds that the
+generated modality needs loops while the conditioning modality needs at most one; Looped World Models 2606.18208
+refines latent environment states with one shared block; ELT 2604.09168 covers image and video generation. Optical
+flow as the motion representation of a WAM or VLA (FlowWAM 2607.13017, BFA-WAM 2611.38496, Evo-World 2610.12936) is
+not combined with a weight-tied loop in any paper found. Also not found: a training-free change that makes a looped
+WAM run fewer loops, and the depth-as-ODE view applied after training (a step size per loop); see `docs/RESULTS.md`
+and `lwm/depth_steps.py`.
+
 ## 2. Q1: per-state compute is decided by internal gates almost everywhere
 
 | What is adapted | Works | Decider |

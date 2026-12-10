@@ -1,0 +1,46 @@
+select split, 613 records: mae to the 4-loop chunk, mean (clustered se); gripper agreement
+
+s23_steps: best 6 of 36, then the best with one factor for all loops
+s23_steps_1.75_1.75          0.0366 (0.0057)  grip 0.9734
+s23_steps_1.5_2.0            0.0368 (0.0053)  grip 0.9744
+s23_steps_1.25_2.0           0.0371 (0.0049)  grip 0.9760
+s23_steps_1.5_1.75           0.0375 (0.0054)  grip 0.9739
+s23_steps_2.0_1.5            0.0378 (0.0060)  grip 0.9716
+s23_steps_1.0_2.5            0.0379 (0.0041)  grip 0.9781
+s23_steps_1.75_1.75          0.0366 (0.0057)  grip 0.9734
+
+s23_mix: best 6 of 36, then the best with one factor for all loops
+s23_mix_1.25_2.0             0.0368 (0.0046)  grip 0.9763
+s23_mix_1.0_2.5              0.0379 (0.0041)  grip 0.9781
+s23_mix_1.5_2.0              0.0381 (0.0048)  grip 0.9752
+s23_mix_1.5_1.75             0.0389 (0.0047)  grip 0.9757
+s23_mix_1.0_2.0              0.0402 (0.0042)  grip 0.9777
+s23_mix_1.25_1.75            0.0405 (0.0044)  grip 0.9765
+s23_mix_1.75_1.75            0.0412 (0.0049)  grip 0.9752
+
+s24_mix: best 6 of 16, then the best with one factor for all loops
+s24_mix_1.5_2.0              0.0347 (0.0023)  grip 0.9793
+s24_mix_1.0_2.5              0.0384 (0.0013)  grip 0.9817
+s24_mix_1.5_2.5              0.0398 (0.0019)  grip 0.9799
+s24_mix_1.0_2.0              0.0426 (0.0014)  grip 0.9816
+s24_mix_2.0_1.5              0.0430 (0.0033)  grip 0.9749
+s24_mix_1.5_1.5              0.0440 (0.0025)  grip 0.9772
+s24_mix_1.5_1.5              0.0440 (0.0025)  grip 0.9772
+
+s123_steps: best 6 of 27, then the best with one factor for all loops
+s123_steps_1.3_1.3_1.3       0.0163 (0.0009)  grip 0.9941
+s123_steps_1.3_1.0_1.6       0.0165 (0.0006)  grip 0.9953
+s123_steps_1.0_1.3_1.6       0.0167 (0.0010)  grip 0.9956
+s123_steps_1.0_1.0_1.6       0.0171 (0.0008)  grip 0.9951
+s123_steps_1.0_1.3_1.3       0.0177 (0.0011)  grip 0.9938
+s123_steps_1.0_1.6_1.3       0.0181 (0.0014)  grip 0.9935
+s123_steps_1.3_1.3_1.3       0.0163 (0.0009)  grip 0.9941
+
+s123_mix: best 6 of 27, then the best with one factor for all loops
+s123_mix_1.3_1.0_1.6         0.0167 (0.0007)  grip 0.9951
+s123_mix_1.0_1.0_1.6         0.0172 (0.0008)  grip 0.9953
+s123_mix_1.0_1.3_1.3         0.0204 (0.0012)  grip 0.9936
+s123_mix_1.3_1.3_1.3         0.0213 (0.0011)  grip 0.9940
+s123_mix_1.0_1.3_1.6         0.0213 (0.0011)  grip 0.9945
+s123_mix_1.6_1.0_1.6         0.0221 (0.0006)  grip 0.9948
+s123_mix_1.3_1.3_1.3         0.0213 (0.0011)  grip 0.9940

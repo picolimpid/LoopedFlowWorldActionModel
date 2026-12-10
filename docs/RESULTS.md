@@ -12,7 +12,7 @@
    default 2 loops, with no weight changed (sections 3.3 and 4).
 3. *Can gradient-free rewrites make the model tolerate fewer loops?* Yes where the loop budget is really short: with
    1 loop, one closed-form change of the tied feed-forward matrix gives 91.9% (unedited 13.4%; alignment + gain
-   69.1%). With 2 loops the rewrites recover to 91-95% but do not beat alignment + gain (section 3.3). An editor
+   69.1%; 91.25% on all 2,000 episodes, 4.4 points below 4 loops). With 2 loops the rewrites recover to 91-95% but do not beat alignment + gain (section 3.3). An editor
    LLM (three sessions, US$8.41) finds edits that pass the pre-set rule and is behind or level with the scripted fit.
 
 All numbers are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
@@ -214,11 +214,46 @@ model on the same 800 initial states, standard error clustered by task.
 
 ### 3.4 Larger samples and perturbed cases
 
-Queued on server03 at the time of writing: alignment + gain (2 loops) and C1 full (1 loop, video loop 2) on all
-2,000 official episodes; the unedited 2- and 3-loop rows, the alignment rows and the best edits on the 280 LIBERO-Plus
-pilot cases; the 1-loop Astra edit and 3 loops with video loops 1 2 3 and gain 1.3 on LIBERO. Not measured yet: the
-wall-clock time per query for each number of loops on an otherwise idle card (the video pass runs its 4 loops in
-every row, so fewer action loops save only part of a query).
+**All 2,000 official LIBERO episodes** (difference to the unedited 4-loop model, 95.65, on the same episodes):
+
+| Row | Spatial | Object | Goal | LIBERO-10 | Average | vs 4 loops (se) |
+|---|---|---|---|---|---|---|
+| 2 loops, video loops 2 3 + gain 1.75 | 97.4 | 98.8 | 92.2 | 90.0 | **94.60** | -1.05 (1.17) |
+| 1 loop, video loop 2 + C1 full | 94.4 | 98.6 | 87.0 | 85.0 | **91.25** | -4.40 (1.26) |
+
+Two more rows on the 800 episodes of 3.3: the 1-loop Astra edit (video loop 2, head only) 85.12, -10.50 (3.24);
+3 loops reading video loops 1 2 3 with gain 1.3 94.38, -1.25 (0.78).
+
+**280 perturbed LIBERO-Plus cases** (the pilot set of section 2; one episode per case; fixed model, 2 steps):
+
+| Row | Spatial | Object | Goal | LIBERO-10 | Average | vs 4 loops (se) |
+|---|---|---|---|---|---|---|
+| 4 loops, unedited | 74.3 | 75.7 | 62.9 | 48.6 | **65.36** | |
+| 3 loops, unedited (video loops 2 3 4) | 64.3 | 65.7 | 61.4 | 32.9 | **56.07** | -9.29 (2.42) |
+| 3 loops, video loops 1 2 3 | 72.9 | 74.3 | 55.7 | 40.0 | **60.71** | -4.64 (2.44) |
+| 2 loops, unedited (video loops 3 4) | 48.6 | 45.7 | 20.0 | 11.4 | **31.43** | -33.93 (2.97) |
+| 2 loops, Astra session a | 60.0 | 67.1 | 57.1 | 34.3 | **54.64** | -10.71 (2.55) |
+| 2 loops, B3 end map | 61.4 | 67.1 | 57.1 | 35.7 | **55.36** | -10.00 (2.80) |
+| 2 loops, C1 full | 70.0 | 80.0 | 57.1 | 31.4 | **59.64** | -5.71 (2.40) |
+| 2 loops, video loops 2 3, nothing else | 61.4 | 58.6 | 44.3 | 35.7 | **50.00** | -15.36 (2.87) |
+| 2 loops, video loops 2 3 + gain 1.75 | 70.0 | 67.1 | 52.9 | 47.1 | **59.29** | -6.07 (2.58) |
+| 2 loops, video loops 2 3 + C1 full | 64.3 | 77.1 | 55.7 | 44.3 | **60.36** | -5.00 (2.61) |
+| 2 loops, video loops 2 3 + B3 end map | 71.4 | 74.3 | 55.7 | 40.0 | **60.36** | -5.00 (2.19) |
+| 2 loops, video loops 2 3 + Astra session b | 68.6 | 71.4 | 61.4 | 48.6 | **62.50** | -2.86 (2.31) |
+| 1 loop, video loop 2 + C1 full | 68.6 | 71.4 | 44.3 | 40.0 | **56.07** | -9.29 (2.47) |
+| 1 loop, video loop 2 + B3 end map | 68.6 | 65.7 | 51.4 | 37.1 | **55.71** | -9.64 (2.59) |
+
+- The 2-loop result holds on 2,000 episodes: alignment + gain is 1.05 points (se 1.17) below 4 loops. The 1-loop
+  rewrite is 4.4 points (se 1.26) below: a real loss, as on 800 episodes.
+- Under perturbation every repaired budget is below 4 loops: the repaired 2-loop rows by 3-6 points, the 1-loop
+  rewrites by 9-10. The repairs still matter: repaired 2 loops (59-62) beat unedited 3 loops (56.1), and 1 loop with
+  one rewrite equals unedited 3 loops.
+- With 280 cases the repaired 2-loop rows cannot be ranked (standard errors of 2.2-2.6 points).
+- The alignment helps at 3 loops too: video loops 1 2 3 give 60.7 against 56.1 for the default, a paired
+  difference of +4.64 (se 2.64).
+- Still to come: 3 loops with gain 1.3 and the per-loop step sizes of section 5 on these cases; the wall-clock time
+  per query for each number of loops on an otherwise idle card (the video pass runs its 4 loops in every row, so
+  fewer action loops save only part of a query).
 
 ## 4. Question 2: skipping a loop, and which loop (`lwm.skip_signal`, offline)
 
@@ -274,3 +309,29 @@ scored on the 1,293 report records. It sees only what is known before the core l
 - This is an offline proxy on the fixed model. It agrees with the closed-loop result of section 2: on this testbed a
   per-observation loop count has little to give. The better alignment and the rewrites move the whole curve by far
   more than a decider moves along it.
+
+## 5. Loops as steps in depth: a step size per loop (`lwm.depth_steps`, offline)
+
+One gain on the core's total update (section 3.3) treats the executed loops as one large step. Here each executed
+loop has its own factor, in two forms: `steps` (the next loop reads the scaled state) and `mix` (the loops run
+unchanged and their updates are summed with weights; one gain is the special case of equal weights). Select split,
+613 records, mae to the 4-loop chunk; the last column is the paired difference to one gain on the same alignment.
+Full table: `results/loopflow/depth_steps.txt`.
+
+| Loops, alignment | Setting | mae | vs one gain (se) |
+|---|---|---|---|
+| 2, video loops 2 3 | gain 1.75 | 0.0412 | |
+| 2, video loops 2 3 | steps 1.75, 1.75 | 0.0366 | -0.0047 (0.0010) |
+| 2, video loops 2 3 | mix 1.25, 2.0 | 0.0368 | -0.0044 (0.0005) |
+| 2, video loops 2 4 | gain 1.5 | 0.0440 | |
+| 2, video loops 2 4 | mix 1.5, 2.0 | 0.0347 | -0.0094 (0.0004) |
+| 3, video loops 1 2 3 | gain 1.3 | 0.0213 | |
+| 3, video loops 1 2 3 | steps 1.3, 1.3, 1.3 | 0.0163 | -0.0050 (0.0003) |
+| 3, video loops 1 2 3 | mix 1.3, 1.0, 1.6 | 0.0167 | -0.0045 (0.0004) |
+
+- The best gains found so far (about 2.5-3.0 at 1 loop, 1.75 at 2, 1.3 at 3) follow 4/k, the step of an Euler
+  integration over the same depth in k steps (4, 2, 1.33), from below. A step size per loop lowers the offline error a little further,
+  and the best weights put the larger step on the last loop.
+- The differences are small against what closed loop could separate in section 3.3; three of these settings are
+  queued on the LIBERO-Plus cases, where the repaired budgets are still below 4 loops.
+

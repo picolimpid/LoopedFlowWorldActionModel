@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# FlowWAM on RoboTwin 2.0 (demo_clean), on one server03 card: start the inference server, evaluate the given tasks
+# one after another, stop the server. Nothing holds the card after the last task.
+#   scripts/run_flowwam.sh <gpu> <port> <tag> <episodes> <task> [<task> ...]
+# Environment: VIDEO_INFERENCE_STEPS (25), ACTION_INFERENCE_STEPS (50), ACTION_COND_SIGMA (0.0), EXECUTE_WINDOW (25),
+# SEED (0), WAIT_PID=<pid> waits for that process to exit first, SERVER=<python file> runs another server script
+# with the same arguments (default: FlowWAM's own inference/flow_action_server.py).
+# Logs: logs/flowwam/<tag>/server.log and <task>.log; RoboTwin writes ext/RoboTwin/eval_result/<task>/flowwam/...
+# ext/RoboTwin/script/eval_policy.py has one local change: the number of episodes is ROBOTWIN_TEST_NUM.
+cd "$(dirname "$0")/.." || exit 1
+R=$(pwd)
+gpu=$1; port=$2; tag=$3; episodes=$4; shift 4
+if [ -n "${WAIT_PID:-}" ]; then while kill -0 "$WAIT_PID" 2>/dev/null; do sleep 20; done; fi
+log=$R/logs/flowwam/$tag; mkdir -p "$log" "$R/tmp/s3_home" "$R/tmp/xdg_cache" "$R/tmp/mpl" "$R/tmp/cuda_cache"
+base=$(dirname "$R")
+export HOME=$R/tmp/s3_home XDG_CACHE_HOME=$R/tmp/xdg_cache TMPDIR=$R/tmp MPLCONFIGDIR=$R/tmp/mpl CUDA_CACHE_PATH=$R/tmp/cuda_cache
+export HF_HOME=$base/.cache/huggingface HF_HUB_OFFLINE=1 MODELSCOPE_CACHE=$R/tmp/modelscope_cache
+export OPENSSL_CONF=/usr/lib/ssl/openssl.cnf SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt SSL_CERT_DIR=/etc/ssl/certs
+cd "$R/ext/FlowWAM" || exit 1
+(
+  export PYTHON=$base/.conda/envs/flowwam/bin/python3.10 CUDA_VISIBLE_DEVICES=$gpu PORT=$port
+  export CHECKPOINT=checkpoints/flowwam_robotwin.safetensors ACTION_NORM_PATH=checkpoints/flowwam_robotwin_action_norm_stats.npz
+  if [ -n "${SERVER:-}" ]; then export PYTHONPATH="$R:$R/ext/FlowWAM/inference:$R/ext/FlowWAM${PYTHONPATH:+:$PYTHONPATH}" LWM_FLOWWAM_SERVER="$SERVER"; fi
+  exec bash "${START_SERVER:-inference/start_server.sh}"
+) > "$log/server.log" 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null; sleep 3; kill -9 $server 2>/dev/null' EXIT
+echo "== $(date '+%F %T') server pid $server on gpu $gpu port $port (video ${VIDEO_INFERENCE_STEPS:-25}, action ${ACTION_INFERENCE_STEPS:-50} steps)"
+for _ in $(seq 180); do
+  grep -qi "server ready\|serving on" "$log/server.log" && break
+  kill -0 $server 2>/dev/null || { echo "server died"; tail -20 "$log/server.log"; exit 1; }
+  sleep 10
+done
+grep -qi "server ready\|serving on" "$log/server.log" || { echo "server not ready after 30 min"; exit 1; }
+export PATH=$base/.conda/envs/robotwin/bin:$PATH PYTHON=$base/.conda/envs/robotwin/bin/python3.10
+export ROBOTWIN_ROOT=$R/ext/RoboTwin ROBOTWIN_TEST_NUM=$episodes
+export VK_ICD_FILENAMES=/etc/vulkan/icd.d/nvidia_icd.json __EGL_VENDOR_LIBRARY_DIRS=/usr/share/glvnd/egl_vendor.d
+export SERVER_HOST=127.0.0.1 SERVER_PORT=$port EXECUTE_WINDOW=${EXECUTE_WINDOW:-25}
+for task in "$@"; do
+  echo "== $(date '+%F %T') $task"
+  bash inference/robotwin_policy/eval.sh "$task" demo_clean "${SEED:-0}" "$gpu" > "$log/$task.log" 2>&1
+  grep -a "Success rate" "$log/$task.log" | tail -1 | sed 's/\x1b\[[0-9;]*m//g'
+done
+echo "== $(date '+%F %T') ALL_DONE"

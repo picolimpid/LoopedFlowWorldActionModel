@@ -1,0 +1,276 @@
+# Results
+
+**In short (2026-12-10).**
+
+1. *How many loops does a state need?* On LoopedWAM-E there is nothing to decide: budgets differ by 2 points on
+   LIBERO, and on perturbed LIBERO-Plus cases a per-case choice made on one noise seed and scored on another is no
+   better than one fixed budget (section 2). Offline on the fixed model a small decider does predict the cost of
+   fewer loops, and buys 9-26% of action error at equal compute (section 4).
+2. *Can a loop be skipped where its keys/values are mostly reused?* K/V similarity is a weak signal. What matters is
+   **which** loops are kept: the fixed LoopedWAM with 2 loops that read video loops 2 and 3 (not the last two) and a
+   scalar gain of 1.75 on the core's update reaches 95.4% on LIBERO, against 95.6% with 4 loops and 59.5% with the
+   default 2 loops, with no weight changed (sections 3.3 and 4).
+3. *Can gradient-free rewrites make the model tolerate fewer loops?* Yes where the loop budget is really short: with
+   1 loop, one closed-form change of the tied feed-forward matrix gives 91.9% (unedited 13.4%; alignment + gain
+   69.1%). With 2 loops the rewrites recover to 91-95% but do not beat alignment + gain (section 3.3). An editor
+   LLM (three sessions, US$8.41) finds edits that pass the pre-set rule and is behind or level with the scripted fit.
+
+All numbers are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
+(trained with 4 loops of the weight-tied core); "elastic" is LoopedWAM-E (trained to run with 1-4 loops). A budget is
+written (k, N): k core loops of the action pass, N denoising steps. Success rates are in percent. Unless a row says
+otherwise: server03 (RTX PRO 6000, EGL rendering at every simulator step), the benchmark's own initial states, the
+released policy's fixed noise seed, 10 of 32 predicted actions executed per query.
+
+What k changes: the video branch always runs its 4 loops once per observation and its keys/values are cached; k is the
+number of core loops of the action pass, which runs once per denoising step and reads the cache of the last k video
+loops ("late alignment").
+
+## 1. Stage 0: the testbed reproduces, and where it breaks
+
+| Model | (k, N) | Episodes | Spatial | Object | Goal | LIBERO-10 | Average |
+|---|---|---|---|---|---|---|---|
+| fixed | (4, 2) | 2,000 | 96.4 | 99.6 | 96.0 | 90.6 | **95.65** |
+| fixed | (3, 2) | 2,000 | 95.8 | 97.6 | 95.2 | 82.4 | 92.75 |
+| fixed | (2, 2) | 2,000 | 74.0 | 79.2 | 56.8 | 32.8 | 60.70 |
+| fixed | (1, 2) | 800 | 21.5 | 18.0 | 14.0 | 0.0 | 13.38 |
+| elastic | (4, 10) | 2,000 | 98.0 | 99.4 | 98.0 | 88.6 | 96.00 |
+| elastic | (4, 2) | 2,000 | 97.4 | 98.8 | 97.4 | 90.0 | 95.90 |
+| elastic | (2, 2) | 2,000 | 98.6 | 98.6 | 97.4 | 89.4 | 96.00 |
+| elastic | (1, 2) | 2,000 | 95.8 | 98.2 | 95.6 | 86.2 | 93.95 |
+| fixed | (4, 10) | 2,000 | 97.4 | 99.2 | 96.6 | 91.2 | 96.10 |
+| fixed | (2, 10) | 400 | 72.0 | 78.0 | 60.0 | 44.0 | 63.50 |
+
+- Published: fixed (4, 2) 95.3, fixed (4, 10) 96.1, elastic (1, 2) 95.2. Our rows agree within about one point
+  (elastic (1, 2): 93.95 here with every-step rendering, 95.7 with rendering at query time).
+- The same policies on server01 (OSMesa, rendering only at query time) give elastic (2, 2) 96.2, elastic (1, 2) 95.7,
+  fixed (3, 2) 93.75, (2, 2) 61.5, (1, 2) 11.5 (400 episodes for the fixed rows): the two rendering set-ups agree.
+- More denoising steps do not repair missing loops: fixed (2, 10) gives 63.5 against 60.7 for (2, 2).
+- The elastic model loses 2 points from 4 loops to 1; the fixed model, never trained with fewer loops, loses 3 points
+  at 3 loops, 35 at 2 and 82 at 1. The fixed model is therefore the testbed for question 3 (rewrites), and the
+  elastic model for questions 1 and 2 (how many loops does a state need).
+
+## 2. Question 1: is there anything for a decider to gain? (Arm A)
+
+280 LIBERO-Plus cases (7 perturbation categories x 40, one episode per case), the elastic model, two noise seeds per
+row. A decider that picks a budget per case can at best reach the per-case best row, but the best row *within one
+seed* also counts lucky draws, so the choice is made on one seed and scored on the other.
+
+| Row | Seed A | Seed B |
+|---|---|---|
+| elastic (1, 2) | 64.3 | 60.7 |
+| elastic (2, 2) | 67.1 | 66.8 |
+| elastic (4, 10) | 63.9 | 63.9 |
+| best row per case within the seed | 77.5 | 74.6 |
+| best row chosen on the other seed | 66.1 | 63.9 |
+
+(fixed (4, 2) and fixed (4, 10) both give 65.4 on these cases; elastic (4, 2) 63.9.)
+
+- The apparent headroom of 8-10 points is noise: a choice made on one seed and scored on the other is no better than
+  always running (2, 2) (63.9 against 66.8, and 66.1 against 67.1).
+- Of the 72 cases where (2, 2) fails on both seeds, (1, 2) succeeds on both in 1 and (4, 10) in 2. Failures under
+  perturbation are not failures of too little computation.
+- Gate G-A of the proposal (at least 2 points of headroom a decider could act on) fails, so no decider was trained (Arm B).
+  Limits: the choice is per episode, not per query; three budgets; 280 cases.
+
+## 3. Question 3: gradient-free rewrites for fewer loops (Arm C)
+
+The fixed model run with 2 loops instead of 4. Every edit is computed from forward passes and linear algebra on 3,162
+saved observations (200 episodes from new initial states, none of the benchmark's evaluation states); no gradient
+step. Offline metric: `mae`, the mean absolute difference between the edited 2-loop action chunk and the unedited
+4-loop chunk over the 10 executed actions (normalized units, same noise); `grip`, agreement of the gripper command.
+Two 4-loop chunks from different noise differ by 0.009.
+
+Edits:
+
+- **gain** (B1): the core's total update times one scalar (2.0 for 2 loops). The reference every edit must beat.
+- **B2 / B3**: a ridge map (a new 512 x 512 matrix beside the model) before the last loop / after the core.
+- **C1**: one change of the last feed-forward matrix of the weight-tied core, active in every loop; full matrix, rank
+  16, rank 1, bias only. `C1 k1234` is one edit fitted for 1, 2, 3 and 4 loops at once.
+- **B5**: a random matrix of C1's rank and norm in the same place.
+- **Astra session**: an editor LLM (gpt-6.2-astra) in the rewrite lab (`docs/REWRITE_LAB.md`, the protocol of
+  jev-rewrite and trading-agent-self-write): 39 turns, 21 code runs, 122,586 record-forwards, US$2.32. It submitted
+  a change of the self-attention and feed-forward gates of the 6 core blocks (`blocks.3-8.modulation`) plus a ridge
+  correction of the output head: 22,016 numbers, against 1.05 million for C1 full.
+
+### 3.1 Offline, on records no edit has seen (report split: 1,293 LIBERO records; guard: 5,629 perturbed LIBERO-Plus records)
+
+| Edit | mae | vs original (se) | vs gain (se) | grip | mae, other noise seed | guard mae | Pass rule |
+|---|---|---|---|---|---|---|---|
+| original, 2 loops | 0.0964 | | | 0.940 | 0.0970 | 0.1061 | |
+| gain 2.0 | 0.0662 | -0.0302 (0.0020) | | 0.938 | 0.0666 | 0.0890 | |
+| Astra session | 0.0485 | -0.0479 (0.0013) | -0.0177 (0.0014) | 0.962 | 0.0500 | 0.0761 | pass |
+| C1 rank 16 | 0.0456 | -0.0508 (0.0013) | -0.0206 (0.0021) | 0.974 | 0.0471 | 0.0733 | pass |
+| C1 k1234 | 0.0392 | -0.0572 (0.0015) | -0.0270 (0.0023) | 0.979 | 0.0436 | 0.0716 | pass |
+| C1 full | 0.0386 | -0.0578 (0.0015) | -0.0276 (0.0021) | 0.978 | 0.0405 | 0.0691 | pass |
+| B3 end map, rank 16 | 0.0428 | -0.0535 (0.0014) | -0.0234 (0.0021) | 0.973 | 0.0468 | 0.0720 | pass |
+| B3 end map | 0.0385 | -0.0579 (0.0015) | -0.0277 (0.0020) | 0.974 | 0.0476 | 0.0698 | pass |
+| B2 one-loop map | 0.0337 | -0.0627 (0.0030) | -0.0325 (0.0029) | 0.976 | 0.0459 | 0.0539 | pass |
+
+Pass rule (fixed before the session): better than the original by 2 se, better than gain by 2 se, grip not worse by 1
+se, and not worse than the original on the perturbed guard records. On the select split C1 rank 1, C1 bias-only and
+B5 random failed it (`results/armc/judge/select_k2.json`). Standard errors are clustered by episode.
+
+- Under another noise seed the rewrites fitted for 2 loops (C1 full, C1 rank 16, Astra) keep 95% of their advantage
+  over gain; the external maps (B2, B3) keep two thirds. The maps partly fit the one noise draw the policy uses.
+- Under perturbation the edits keep about two thirds of their gain over the original (B2: five sixths).
+
+### 3.2 The same on the better alignment (2 executed loops read video loops 2 and 3; see section 4)
+
+Reference: the unchanged weights on this alignment, and gain 1.75 on it. Same records as 3.1.
+
+| Edit | mae | vs original (se) | vs gain (se) | grip | mae, other noise seed | guard mae | guard vs gain (se) | Pass rule |
+|---|---|---|---|---|---|---|---|---|
+| original, loops 2 3 | 0.0695 | | | 0.979 | 0.0702 | 0.0729 | | |
+| gain 1.75 | 0.0397 | -0.0298 (0.0009) | | 0.981 | 0.0405 | 0.0500 | | |
+| Astra session b | 0.0322 | -0.0373 (0.0011) | -0.0075 (0.0006) | 0.982 | 0.0339 | 0.0493 | -0.0007 (0.0008) | pass |
+| C1 rank 16 | 0.0331 | -0.0364 (0.0009) | -0.0066 (0.0005) | 0.983 | 0.0332 | 0.0450 | -0.0050 (0.0008) | pass |
+| C1 full | 0.0309 | -0.0386 (0.0009) | -0.0089 (0.0005) | 0.985 | 0.0310 | 0.0435 | -0.0065 (0.0009) | pass |
+| B3 end map | 0.0228 | -0.0467 (0.0010) | -0.0169 (0.0007) | 0.987 | 0.0248 | 0.0392 | -0.0109 (0.0011) | pass |
+
+- The alignment alone (0.0695) is close to the default alignment with gain (0.0662), and alignment with gain
+  (0.0397) equals C1 full on the default alignment (0.0386): offline, what the rewrites of 3.1 bought is available
+  from two integers and one scalar, without touching a weight.
+- Rewrites still add to it: C1 full lowers the error by a further 0.0089 (0.0005), an added matrix (B3) by 0.0169.
+- Astra session b (40 turns, US$2.85) changed the last feed-forward matrix of the last coda block by a rank-7 term
+  and refitted the head. It matches C1 on unperturbed records and gains nothing over alignment + gain on perturbed
+  ones; the scripted C1 keeps most of its advantage there.
+
+### 3.3 Closed loop (LIBERO, the first 20 official initial states of each of the 40 tasks: 800 episodes per row)
+
+Every row is the fixed model at 2 denoising steps. The last column is the paired difference to the unedited 4-loop
+model on the same 800 initial states, standard error clustered by task.
+
+**2 loops, default alignment (video loops 3 and 4)**
+
+| Row | Spatial | Object | Goal | LIBERO-10 | Average | vs 4 loops (se) |
+|---|---|---|---|---|---|---|
+| 4 loops, unedited | 96.5 | 99.0 | 95.0 | 92.0 | **95.62** |  |
+| 2 loops, unedited | 73.5 | 79.0 | 58.5 | 27.0 | **59.50** | -36.12 (4.61) |
+| B5 random matrix | 38.0 | 70.5 | 49.0 | 8.0 | **41.38** | -54.25 (4.99) |
+| C1 rank 1 | 69.5 | 68.5 | 58.0 | 21.5 | **54.38** | -41.25 (4.84) |
+| C1 bias only | 64.0 | 78.0 | 60.0 | 26.5 | **57.12** | -38.50 (4.50) |
+| gain 2.0 | 71.5 | 93.5 | 74.5 | 56.5 | **74.00** | -21.62 (4.00) |
+| Astra session a | 90.0 | 97.5 | 83.5 | 76.0 | **86.75** | -8.88 (3.09) |
+| C1 rank 16 | 94.5 | 98.0 | 89.0 | 71.0 | **88.12** | -7.50 (1.93) |
+| B2 one-loop map | 92.0 | 96.0 | 95.5 | 75.0 | **89.62** | -6.00 (1.96) |
+| C1 full | 96.5 | 99.0 | 90.0 | 78.5 | **91.00** | -4.62 (1.59) |
+| B3 end map, rank 16 | 95.5 | 99.0 | 89.5 | 81.5 | **91.38** | -4.25 (1.73) |
+| C1 k1234 | 98.5 | 98.5 | 91.0 | 80.0 | **92.00** | -3.62 (1.65) |
+| B3 end map | 96.0 | 98.5 | 92.5 | 84.5 | **92.88** | -2.75 (1.53) |
+
+**2 loops, other alignments**
+
+| Row | Spatial | Object | Goal | LIBERO-10 | Average | vs 4 loops (se) |
+|---|---|---|---|---|---|---|
+| video loops 2 3, nothing else | 89.0 | 94.5 | 86.0 | 78.5 | **87.00** | -8.62 (2.03) |
+| video loops 2 3 + C1 full | 94.5 | 98.0 | 96.0 | 85.0 | **93.38** | -2.25 (1.15) |
+| video loops 2 3 + Astra session b | 95.5 | 98.5 | 93.0 | 87.0 | **93.50** | -2.12 (1.09) |
+| video loops 2 4 + gain 1.5 | 94.5 | 98.5 | 94.5 | 87.0 | **93.62** | -2.00 (1.25) |
+| video loops 2 3 + B3 end map | 95.0 | 99.0 | 94.5 | 92.5 | **95.25** | -0.38 (0.87) |
+| video loops 2 3 + gain 1.75 | 98.0 | 99.5 | 93.0 | 91.0 | **95.38** | -0.25 (1.31) |
+
+**1 loop**
+
+| Row | Spatial | Object | Goal | LIBERO-10 | Average | vs 4 loops (se) |
+|---|---|---|---|---|---|---|
+| 1 loop, unedited (video loop 4) | 21.5 | 18.0 | 14.0 | 0.0 | **13.38** | -82.25 (3.32) |
+| video loop 2 + gain 3.0 | 81.5 | 70.0 | 76.0 | 49.0 | **69.12** | -26.50 (4.33) |
+| C1 k1234 | 76.0 | 91.5 | 70.5 | 40.5 | **69.62** | -26.00 (3.96) |
+| B2 one-loop map | 78.5 | 87.0 | 71.5 | 58.5 | **73.88** | -21.75 (3.18) |
+| B3 end map | 78.5 | 94.5 | 77.0 | 60.0 | **77.50** | -18.12 (3.23) |
+| C1 full | 88.5 | 97.0 | 75.0 | 69.0 | **82.38** | -13.25 (3.07) |
+| video loop 2 + B3 end map | 91.0 | 98.5 | 89.5 | 85.0 | **91.00** | -4.62 (1.60) |
+| video loop 2 + C1 full | 94.0 | 98.0 | 90.0 | 85.5 | **91.88** | -3.75 (1.35) |
+
+**3 and 4 loops**
+
+| Row | Spatial | Object | Goal | LIBERO-10 | Average | vs 4 loops (se) |
+|---|---|---|---|---|---|---|
+| 3 loops, unedited (video loops 2 3 4) | 96.0 | 97.0 | 96.0 | 83.0 | **93.00** | -2.62 (1.39) |
+| 3 loops, C1 k1234 | 96.5 | 98.0 | 96.0 | 85.5 | **94.00** | -1.62 (1.08) |
+| 3 loops, video loops 1 2 3 | 93.5 | 99.5 | 96.5 | 87.5 | **94.25** | -1.38 (1.41) |
+| 4 loops, C1 k1234 | 94.0 | 99.0 | 95.5 | 82.5 | **92.75** | -2.88 (1.46) |
+
+- **The collapse of the fixed model at 2 loops is a matter of alignment and scale, not of weights.** Reading video
+  loops 2 and 3 instead of 3 and 4 and multiplying the core's update by 1.75 gives 95.4, against 95.6 for 4 loops
+  on the same episodes (difference -0.25, se 1.31). No parameter is changed; the gain was chosen offline on other
+  episodes. Each half alone is not enough: alignment alone 87.0, gain alone (default alignment) 74.0.
+- **At 2 loops no rewrite beats that baseline in closed loop.** On the better alignment, C1 full gives 93.4 and the
+  Astra edit 93.5, both below alignment + gain although their offline error is lower (0.031-0.032 against 0.040);
+  the end map (an added matrix) gives 95.3. Offline mae ranks edits correctly at large differences and not at
+  small ones.
+- **At 1 loop the rewrites are needed and they work.** Alignment + gain reaches 69.1; one change of the tied
+  feed-forward matrix on the better alignment (C1 full, video loop 2) reaches **91.9** with a single core loop,
+  against 13.4 unedited and 82.4 for the same edit on the default alignment.
+- On the default alignment, where the experiment started, the order is as predicted offline: random and rank-1
+  changes hurt, gain recovers two fifths of the loss, C1 full and the end map recover to 91-93.
+- The editor LLM passes the rule in all three sessions. In closed loop it is behind the scripted C1 fitted on the
+  same data on the default alignment (86.8 against 91.0) and level with it on the better one (93.5 against 93.4).
+  Its edits are much smaller (22 thousand numbers; a rank-7 term and the head).
+- One edit for all loop counts (C1 k1234) costs 2.9 points at 4 loops: a fewer-loops rewrite is a separate set of
+  weights, not a free upgrade.
+- Three loops: video loops 1 2 3 give 94.3 against 93.0 for the default (difference +1.25, not significant at 800
+  episodes).
+
+### 3.4 Larger samples and perturbed cases
+
+Queued on server03 at the time of writing: alignment + gain (2 loops) and C1 full (1 loop, video loop 2) on all
+2,000 official episodes; the unedited 2- and 3-loop rows, the alignment rows and the best edits on the 280 LIBERO-Plus
+pilot cases; the 1-loop Astra edit and 3 loops with video loops 1 2 3 and gain 1.3 on LIBERO. Not measured yet: the
+wall-clock time per query for each number of loops on an otherwise idle card (the video pass runs its 4 loops in
+every row, so fewer action loops save only part of a query).
+
+## 4. Question 2: skipping a loop, and which loop (`lwm.skip_signal`, offline)
+
+The unedited fixed model is run with every subset of its 4 core loops (the r-th executed loop reads the video cache
+of the r-th kept loop); the cost of a subset is its mae to the 4-loop chunk. 1,293 report records; se clustered by
+episode. Full tables: `results/q2/skip.txt`, `results/q2/skip_decide.txt`, `results/q2/align_gain.txt`.
+
+| Kept video loops | mae | | Kept | mae | | Kept | mae |
+|---|---|---|---|---|---|---|---|
+| 1 2 3 | 0.0375 (0.0008) | | 2 3 | 0.0695 (0.0017) | | 2 | 0.1218 (0.0020) |
+| 1 2 4 | 0.0401 (0.0006) | | 2 4 | 0.0737 (0.0021) | | 3 | 0.1401 (0.0027) |
+| 2 3 4 (default) | 0.0395 (0.0017) | | 1 3 | 0.0852 (0.0014) | | 1 | 0.1598 (0.0025) |
+| 1 3 4 | 0.0459 (0.0007) | | 1 2 | 0.0881 (0.0014) | | 4 (default) | 0.1673 (0.0034) |
+| | | | 1 4 | 0.0931 (0.0015) | | | |
+| | | | 3 4 (default) | 0.0963 (0.0025) | | | |
+
+- **Which loops are kept matters more than any signal.** "Late alignment" (read the last k video loops), the rule
+  LoopedWAM-E is trained with, is the worst of all subsets for the fixed model at 1 and at 2 loops. Reading video
+  loops 2 and 3 lowers the 2-loop cost by 0.0268 (0.0016), with no parameter changed.
+- The ranking holds under perturbation (1,520 LIBERO-Plus records): 2 loops 0.0749 (loops 2, 3) against 0.1040
+  (default), a difference of 0.0291 (0.0033); 3 loops 0.0384 (loops 1, 2, 3) against 0.0486 (default), a difference
+  of 0.0102 (0.0036); 1 loop 0.1130 (loop 2) against 0.1535 (default).
+- Alignment and gain add up. On the select split (613 records): default alignment 0.0912; default + gain 2.0 0.0593;
+  loops 2, 3 0.0700; **loops 2, 3 + gain 1.75 0.0412**, with gripper agreement 0.975. That is the level of the Astra
+  edit (0.0433) and of C1 rank 16 (0.0418) on the same records, from two integers and one scalar. The gain reference
+  of the pass rule in section 3 used the default alignment and was therefore too weak; sessions `astra_k2_b` and
+  `astra_k1_b` and the refit of C1 start from the better alignment.
+- **Similarity of the cached keys/values says little about which loop can be skipped.** The video keys of loops 3
+  and 4 are the most alike (cosine 0.953; values 0.874; loops 1 and 2: 0.756 and 0.483). On average, dropping loop 4
+  costs 0.0375, loop 1 (the least like any other) 0.0395, loop 3 0.0401 and loop 2 0.0459: no ordering by
+  similarity. Per record, the best single K/V similarity has a rank correlation of 0.06-0.10 with the cost of
+  skipping a given loop, while that cost is a stable property of the observation (0.95 between two noise seeds).
+- A per-record choice of which 3 loops to keep, by ridge regression on the 12 K/V similarities, gains 0.0026
+  (0.0012) over the default alignment; always keeping 1 2 3 gains 0.0020 (0.0019); the per-record oracle 0.0073.
+
+### How many loops does an observation need? (question 1, offline)
+
+Budget ladder: video loops {2}, {2, 3}, {2, 3, 4}, all four. A decider is fitted on 3,775 records (fit + select) and
+scored on the 1,293 report records. It sees only what is known before the core loops run.
+
+| Decider input | Rank correlation with the cost of 1 / 2 / 3 loops | Share of the oracle's gain (skip half the 4th loops) |
+|---|---|---|
+| 12 K/V similarities, ridge | 0.41 / 0.39 / 0.26 | 41% |
+| task identity and query index, ridge | 0.40 / 0.43 / 0.26 | 29% |
+| action tokens after the 3 pre blocks (512 numbers), ridge | 0.62 / 0.53 / 0.29 | 50% |
+| the same 512 numbers, kernel ridge | 0.76 / 0.72 / 0.56 | 69% |
+| the cost under another noise seed (ceiling) | 0.98 / 0.97 / 0.96 | 97% |
+
+- A small decider on the state after the pre blocks (3 of the 12 blocks of one denoising step) does predict the
+  cost; K/V similarity alone is the weakest useful input.
+- What it buys is small. Choosing the smallest budget whose predicted cost is under a threshold, the kernel decider
+  lowers mae by 9-26% against mixing fixed budgets to the same mean number of loops; the oracle by 18-37%.
+- This is an offline proxy on the fixed model. It agrees with the closed-loop result of section 2: on this testbed a
+  per-observation loop count has little to give. The better alignment and the rewrites move the whole curve by far
+  more than a decider moves along it.

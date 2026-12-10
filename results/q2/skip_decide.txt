@@ -1,0 +1,38 @@
+records: fit 3162, select 613, report 1293 | ladder: 1 loops = video loops 2, 2 loops = video loops 23, 3 loops = video loops 234, 4 loops = video loops 1234
+mean cost on report (mae to the 4-loop chunk): 1 loops 0.1218, 2 loops 0.0695, 3 loops 0.0395
+
+1. Predicting the cost of a budget per record (report split): Spearman of prediction and cost
+features                                               1 loops   2 loops   3 loops
+K/V similarity between loops (12 numbers)                0.405     0.392     0.262   (lambda 100)
+task identity and query index                            0.404     0.426     0.264   (lambda 1)
+action tokens after the 3 pre blocks (512 numbers)       0.618     0.533     0.285   (lambda 10)
+all of these                                             0.609     0.551     0.309   (lambda 10)
+the same 512 numbers, kernel ridge                       0.763     0.718     0.561   (gamma 4, lambda 0.1)
+the cost with another noise seed (ceiling)               0.983     0.969     0.957
+
+2. Skip or not: 3 loops on the share of records ranked cheapest, 4 loops on the rest; mean mae over all report records
+ranking                                                    25%       50%       75%   share of the oracle gain at 50%
+random                                                  0.0099    0.0198    0.0297
+K/V similarity between loops (12 numbers)               0.0082    0.0174    0.0274   41%
+task identity and query index                           0.0088    0.0181    0.0278   29%
+action tokens after the 3 pre blocks (512 numbers)      0.0083    0.0168    0.0263   50%
+all of these                                            0.0082    0.0167    0.0261   52%
+the same 512 numbers, kernel ridge                      0.0073    0.0157    0.0264   69%
+another noise seed                                      0.0061    0.0141    0.0236
+oracle                                                  0.0061    0.0139    0.0234
+
+3. How many loops: the smallest budget whose predicted cost is under a threshold (4 loops if none); report split.
+   "static" is the cost of mixing the two neighbouring fixed budgets at random to the same mean number of loops.
+decider                                              threshold   loops      mae   static   saved
+all of these                                              0.03    3.71   0.0094   0.0113     17%
+all of these                                              0.04    3.37   0.0209   0.0247     15%
+all of these                                              0.05    3.07   0.0315   0.0369     15%
+all of these                                              0.06    2.77   0.0409   0.0464     12%
+the same 512 numbers, kernel ridge                        0.03    3.80   0.0059   0.0080     26%
+the same 512 numbers, kernel ridge                        0.04    3.30   0.0244   0.0277     12%
+the same 512 numbers, kernel ridge                        0.05    2.99   0.0363   0.0398      9%
+the same 512 numbers, kernel ridge                        0.06    2.73   0.0434   0.0476      9%
+oracle                                                    0.03    3.68   0.0079   0.0125     37%
+oracle                                                    0.04    3.24   0.0224   0.0302     26%
+oracle                                                    0.05    2.91   0.0336   0.0421     20%
+oracle                                                    0.06    2.67   0.0404   0.0493     18%

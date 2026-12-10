@@ -1,0 +1,11 @@
+280 of 280 cases have both seeds of every row; success rate in %
+row                             seed A  seed B    same  both ok
+elastic_k1_n2_every_t1            64.3    60.7    85.0     55.0
+elastic_k2_n2_every_t1            67.1    66.8    85.4     59.6
+elastic_k4_n10_every_t1           63.9    63.9    87.1     57.5
+best row per case within seed A (counts lucky draws): 77.5
+best row per case within seed B (counts lucky draws): 74.6
+chosen on A, scored on B: 63.9 (always elastic_k2_n2_every_t1: 66.8); choices {'elastic_k2_n2_every_t1': 89, 'elastic_k1_n2_every_t1': 180, 'elastic_k4_n10_every_t1': 11}
+chosen on B, scored on A: 66.1 (always elastic_k2_n2_every_t1: 67.1); choices {'elastic_k2_n2_every_t1': 102, 'elastic_k1_n2_every_t1': 170, 'elastic_k4_n10_every_t1': 8}
+elastic_k2_n2_every_t1 fails on both seeds in 72 cases; another row succeeds on both seeds in: elastic_k1_n2_every_t1 1, elastic_k4_n10_every_t1 2
+those cases by category: {'Background Textures': 17, 'Camera Viewpoints': 8, 'Language Instructions': 9, 'Light Conditions': 5, 'Objects Layout': 7, 'Robot Initial States': 17, 'Sensor Noise': 9}

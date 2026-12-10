@@ -1,0 +1,44 @@
+{
+ "name": "astra_k2_a",
+ "loops": 2,
+ "decision": "SUBMIT",
+ "why": "finish",
+ "verdict": {
+  "a": true,
+  "b": true,
+  "c": true,
+  "d": true,
+  "passed": true,
+  "guard_measured": true,
+  "numbers": {
+   "d_mae": -0.047894586631223,
+   "d_mae_se": 0.0017268546196626679,
+   "r_mae": -0.015978566117183613,
+   "r_mae_se": 0.0016066137072900948,
+   "d_grip": 0.01778140338365639,
+   "d_grip_se": 0.004378589502804727,
+   "guard_d_mae": -0.029962371092711253,
+   "guard_d_mae_se": 0.0015826024505443262
+  },
+  "seed43": {
+   "d_mae": -0.04701317465434164,
+   "d_mae_se": 0.0016779086519603476
+  },
+  "tensors": {
+   "blocks.3.modulation": 0.33442,
+   "blocks.4.modulation": 0.34741,
+   "blocks.5.modulation": 0.40781,
+   "blocks.6.modulation": 0.51555,
+   "blocks.7.modulation": 0.44003,
+   "blocks.8.modulation": 0.48197,
+   "head.weight": 0.15503
+  }
+ },
+ "turns": 39,
+ "forwards": 122586,
+ "requests": 17,
+ "code_runs": 21,
+ "usd": 2.315664,
+ "hours": 3.15,
+ "gain": 2.0
+}

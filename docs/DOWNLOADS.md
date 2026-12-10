@@ -15,7 +15,10 @@ Everything is under `/mnt/disk1/hanqim2/`. Paths are relative to the repository 
 | LIBERO-Plus code, task files and assets (457,675 files) | `ext/LIBERO-plus/` | 9.7 GB | github.com/sylvestf/LIBERO-plus at 4976dc3 (no licence file); assets from huggingface.co/datasets/Sylvest/LIBERO-plus (card: MIT) | Arm A (shifted scenes) | Arm A and Arm B are finished |
 | ImageMagick | `/mnt/disk1/hanqim2/envs/lwam_magick` | 0.58 GB | conda-forge | LIBERO-Plus sensor-noise cases (`wand`) | with LIBERO-Plus |
 | Python 3.11 for server03, and the twin env that uses it | `/mnt/disk1/hanqim2/envs/lwam_py311`, `envs/lwam_sim_s3` (links only) | 0.18 GB | conda-forge | running `lwam_sim` on server03, whose system Python is 3.12 | end of project |
-| Calibration observations (5,068 queries of the fixed model on new initial states) | `data/states/` | 0.77 GB | computed here | Arm C fits | Arm C is finished |
+| Calibration observations (5,068 queries of the fixed model on new initial states) | `data/states/fixed_k4_n2_reset7/` | 0.77 GB | computed here | Arm C fits, rewrite sessions, `lwm.skip_signal` | Arm C is finished |
+| Perturbed observations (420 LIBERO-Plus cases, 11,464 queries of the fixed model) | `data/states/plus_guard_fixed_k4_n2/` | 1.7 GB | computed here | guard of the pass rule, SHIFT records of sessions | Arm C is finished |
+| The action expert as float32 tensors (what an edit may replace) | `runs/original.safetensors` | 0.4 GB | exported from the checkpoint | rewrite sessions | with the checkpoints |
+| `openai` Python package (with httpx) | in `envs/lwam_sim` | small | pip | the editor of rewrite sessions | end of project |
 
 Planned, not downloaded yet: RoboCasa-GR1 (about 21 GB) only if Arm A reaches it. The driving data (about 41 GB for
 LoopDrive on navhard) is **not** downloaded here: `driving/` holds code for a collaborator. `wand` and `scikit-image`
@@ -29,3 +32,5 @@ Removed so far (all 2026-12-09):
 - the UMT5-XXL text encoder `models_t5_umt5-xxl-enc-bf16.pth` (11.4 GB), after every instruction of LIBERO and
   LIBERO-Plus was encoded into `data/text_cache/`; a new instruction needs `scripts/download_stage0.sh` again;
 - the conda package archives this project's installs left in `/mnt/disk1/hanqim2/.conda/pkgs` (0.23 GB).
+- hidden-state dumps of finished rewrite sessions (`runs/<session>/WORK/read_*.npz`, 1.9 GB and 2.0 GB) and two
+  test sessions (0.4 GB): the engine recomputes any of them from the logged request.

@@ -377,10 +377,11 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
 | 5 + 10 | 200 | **88.00** | -2.50 (2.14) | 4.94 | 0.89 |
 | 2 + 10 | 200 | **90.00** | -0.50 (2.03) | 3.28 | |
 | 1 + 10 | 200 | **92.00** | +1.50 (2.24) | 3.62 | 0.58 |
+| 1 + 5 | 200 | **92.50** | +2.00 (1.33) | | 0.38 |
 | 25-step schedule stopped after 10 steps, + 10 | 200 | **91.00** | +0.50 (2.83) | 4.93 | |
 | 25-step schedule stopped after 5 steps, + 10 | 200 | **93.50** | +3.00 (2.00) | 4.00 | 0.91 |
 | no video denoising (stopped after 0 steps), + 10 | 200 | **92.50** | +2.00 (2.00) | 3.68 | 0.50 |
-| no video denoising, + 5 | 200 | **91.50** | +1.00 (2.45) | | |
+| no video denoising, + 5 | 200 | **91.50** | +1.00 (2.45) | | 0.30 |
 | no video denoising, + 2 | 200 | **37.00** | -53.50 (10.57) | | |
 | no video denoising, + 1 | 200 | **41.00** | -49.50 (9.47) | | |
 
@@ -404,6 +405,7 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
   |---|---|---|---|---|---|---|---|---|---|---|
   | 25 + 50 (released setting) | 90 | 90 | 65 | 70 | 45 | 75 | 85 | 90 | **76.25** | |
   | 1 + 10 | 90 | 90 | 60 | 60 | 50 | 75 | 80 | 90 | **74.38** | -1.88 (1.62) |
+  | 1 + 5 | 90 | 95 | 50 | 55 | 50 | 85 | 90 | 65 | **72.50** | -3.75 (4.51) |
   | no video denoising, + 10 | 80 | 95 | 35 | 45 | 70 | 70 | 85 | 80 | **70.00** | -6.25 (6.11) |
 
   Thirty more episodes with other seeds on the four tasks that differed most (`TASKSET=hard4`, `SEED=1`) give 50
@@ -416,6 +418,8 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
   | place_can_basket | 46 | 52 | 68 | +22 (9.2) | +25 / +20 |
   | blocks_ranking_size | 86 | 86 | 86 | 0 (6.4) | -10 / +7 |
 
+  - With 5 action steps instead of 10 the hard subset is at 72.5 (-3.75, se 4.51; stack_bowls_three falls from 90
+    to 65), not separable from the released setting on 160 episodes; a query then takes 0.38 s.
   - **One video step is level with the released setting on every task:** over all 280 hard episodes 71.07 against
     69.64, +1.43 (se 1.19); at 0.58 s per query against 4.16 s.
   - **No video denoising is task-dependent:** two tasks lose 18 points and one gains 22, each about 2 standard

@@ -13,3 +13,5 @@ keep_v5_a10    video  5  action 10  stop  -  queries   8  median 0.893 s  min 0.
 keep_v1_a10    video  1  action 10  stop  -  queries   8  median 0.583 s  min 0.573 s
 keep_v25s5_a10 video 25  action 10  stop  5  queries   8  median 0.909 s  min 0.888 s
 keep_v25s0_a10 video 25  action 10  stop  0  queries   8  median 0.503 s  min 0.495 s
+keep_v1_a5     video  1  action  5  stop  -  queries   8  median 0.384 s  min 0.374 s
+keep_v25s0_a5  video 25  action  5  stop  0  queries   8  median 0.301 s  min 0.298 s

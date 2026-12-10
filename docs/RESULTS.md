@@ -17,7 +17,8 @@
 
 4. *FlowWAM (no loops; 25 video + 50 action denoising steps per query)* keeps its RoboTwin success rate with no
    video denoising and 10 action steps: 92.5% against 90.5% on 10 tasks x 20 episodes, at 0.50 s instead of 4.16 s
-   per query (section 6).
+   per query. On 8 harder tasks one video step is level with the released setting (74.4 against 76.3) and no video
+   denoising is 6 points lower, unevenly over tasks (section 6).
 
 All numbers except section 6 are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
 (trained with 4 loops of the weight-tied core); "elastic" is LoopedWAM-E (trained to run with 1-4 loops). A budget is
@@ -379,6 +380,9 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
 | 25-step schedule stopped after 10 steps, + 10 | 200 | **91.00** | +0.50 (2.83) | 4.93 | |
 | 25-step schedule stopped after 5 steps, + 10 | 200 | **93.50** | +3.00 (2.00) | 4.00 | 0.91 |
 | no video denoising (stopped after 0 steps), + 10 | 200 | **92.50** | +2.00 (2.00) | 3.68 | 0.50 |
+| no video denoising, + 5 | 200 | **91.50** | +1.00 (2.45) | | |
+| no video denoising, + 2 | 200 | **37.00** | -53.50 (10.57) | | |
+| no video denoising, + 1 | 200 | **41.00** | -49.50 (9.47) | | |
 
 - **The released setting reproduces:** 90.5% against the paper's 90.7% on these tasks.
 - **No reduction of steps is separable from the released setting.** One video step with 10 action steps gives 92.0%
@@ -392,4 +396,16 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
   on the card (`scripts/time_flowwam.sh`, `results/flowwam/query_seconds.txt`). The released server moves the text
   encoder, the VAE and the video model between CPU and GPU inside every query, which costs 3 to 4 s; with the models
   kept on the card (`LWM_KEEP_ON_GPU=1`, same outputs) the released setting takes 4.16 s instead of 8.18 s.
-- Running: a subset of 8 harder, longer tasks (`TASKSET=hard`), and fewer than 10 action steps.
+- **The action expert needs 5 steps:** 91.5% with 5 action steps, 37-41% with 2 or 1.
+- **On harder tasks the answer depends on the task.** Eight tasks with long horizons and the lowest success rates in
+  FlowWAM's paper (`TASKSET=hard`; the paper's average over them is 78.5%), 20 episodes each:
+
+  | Video + action steps | blocks_ranking_size | handover_block | hanging_mug | open_microwave | place_can_basket | place_object_basket | put_object_cabinet | stack_bowls_three | Average | vs released setting (se) |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | 25 + 50 (released setting) | 90 | 90 | 65 | 70 | 45 | 75 | 85 | 90 | **76.25** | |
+  | 1 + 10 | 90 | 90 | 60 | 60 | 50 | 75 | 80 | 90 | **74.38** | -1.88 (1.62) |
+  | no video denoising, + 10 | 80 | 95 | 35 | 45 | 70 | 70 | 85 | 80 | **70.00** | -6.25 (6.11) |
+
+  One video step stays within 2 points on every task but open_microwave. Without video denoising hanging_mug and
+  open_microwave lose 25-30 points and place_can_basket gains 25; with 20 episodes per task none of these is
+  established, so 30 more episodes with other seeds are running on the four tasks that differ most.

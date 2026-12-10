@@ -3,7 +3,7 @@
 
     python scripts/flowwam_table.py [--base TAG] [--markdown] TAG [TAG ...]
 
-A TAG is a configuration name given to scripts/run_flowwam_config.sh; its logs are logs/flowwam/<TAG>_s*/<task>.log.
+A TAG is a configuration name given to scripts/run_flowwam_config.sh (TAG1+TAG2 pools two runs with different seeds); its logs are logs/flowwam/<TAG>_s*/<task>.log.
 RoboTwin prints "Success rate: k/n" after every episode, so episode n succeeded if k grew. The seeds of a task are
 the same in every configuration (the first seeds from 100000 on that pass the expert check), so with --base the last
 columns are the paired difference in points over the episodes both have, with a standard error clustered by task.
@@ -20,7 +20,16 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 LINE = re.compile(r'Success rate: (?:\x1b\[[0-9;]*m)?(\d+)/(\d+)')
 
 
-def load(tag):
+def load(tags):
+    """Episodes per task; "a+b" appends the episodes of configuration b (other seeds) to those of a."""
+    out = {}
+    for tag in tags.split('+'):
+        for task, episodes in load_one(tag).items():
+            out.setdefault(task, []).extend(episodes)
+    return out
+
+
+def load_one(tag):
     out = {}
     for path in sorted(glob.glob(os.path.join(ROOT, 'logs', 'flowwam', tag + '_s*', '*.log'))):
         task = os.path.basename(path)[:-4]

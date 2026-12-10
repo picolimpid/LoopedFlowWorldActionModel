@@ -7,3 +7,9 @@ v1_a10         video  1  action 10  stop  -  queries   8  median 3.624 s  min 3.
 v25s10_a10     video 25  action 10  stop 10  queries   9  median 4.929 s  min 3.571 s
 v25s5_a10      video 25  action 10  stop  5  queries   8  median 3.997 s  min 3.555 s
 v25s0_a10      video 25  action 10  stop  0  queries   8  median 3.675 s  min 3.280 s
+keep_v25_a50   video 25  action 50  stop  -  queries   8  median 4.161 s  min 4.117 s
+keep_v25_a10   video 25  action 10  stop  -  queries   8  median 2.495 s  min 2.460 s
+keep_v5_a10    video  5  action 10  stop  -  queries   8  median 0.893 s  min 0.882 s
+keep_v1_a10    video  1  action 10  stop  -  queries   8  median 0.583 s  min 0.573 s
+keep_v25s5_a10 video 25  action 10  stop  5  queries   8  median 0.909 s  min 0.888 s
+keep_v25s0_a10 video 25  action 10  stop  0  queries   8  median 0.503 s  min 0.495 s

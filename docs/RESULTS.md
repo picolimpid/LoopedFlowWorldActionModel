@@ -15,8 +15,9 @@
    69.1%; 91.25% on all 2,000 episodes, 4.4 points below 4 loops). With 2 loops the rewrites recover to 91-95% but do not beat alignment + gain (section 3.3). An editor
    LLM (three sessions, US$8.41) finds edits that pass the pre-set rule and is behind or level with the scripted fit.
 
-4. *FlowWAM (no loops; 25 video + 50 action denoising steps per query)* keeps its RoboTwin success rate with 1 video
-   step and 10 action steps: 92.0% against 90.5% on 10 tasks x 20 episodes (section 6).
+4. *FlowWAM (no loops; 25 video + 50 action denoising steps per query)* keeps its RoboTwin success rate with no
+   video denoising and 10 action steps: 92.5% against 90.5% on 10 tasks x 20 episodes, at 0.50 s instead of 4.16 s
+   per query (section 6).
 
 All numbers except section 6 are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
 (trained with 4 loops of the weight-tied core); "elastic" is LoopedWAM-E (trained to run with 1-4 loops). A budget is
@@ -257,8 +258,10 @@ Two more rows on the 800 episodes of 3.3: the 1-loop Astra edit (video loop 2, h
   difference of +4.64 (se 2.64).
 - **3 loops with the alignment and one gain match 4 loops under perturbation:** video loops 1 2 3 with gain 1.3
   give 66.79, +1.43 (se 2.08) against 4 loops, with no weight changed. It is the only reduced budget that does.
-- Still to come: the wall-clock time per query for each number of loops on an otherwise idle card (the video pass
-  runs its 4 loops in every row, so fewer action loops save only part of a query).
+- **Time per query** (one observation, batch 1, card otherwise idle, RTX PRO 6000; `results/latency/`): observing
+  (image encoding and the video pass with its 4 loops) takes 37 ms in every row; the action pass with 2 steps takes
+  54 / 44 / 33 / 23 ms for 4 / 3 / 2 / 1 loops. A query is therefore 91 / 80 / 70 / 59 ms: 2 loops save 23% and
+  1 loop 35%. With 10 steps the action pass is 270 / 216 / 163 / 110 ms and 2 loops save 35% of the query.
 
 ## 4. Question 2: skipping a loop, and which loop (`lwm.skip_signal`, offline)
 
@@ -364,22 +367,29 @@ differences are paired; standard errors are clustered by task. Two deviations fr
 denoiser is OptiX, because the benchmark's OIDN has no device on server03 and leaves the frames noisy; and 20
 episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/flowwam_table.py`.
 
-| Video + action steps | Episodes | Average | vs released setting (se) | Seconds per query |
-|---|---|---|---|---|
-| 25 video + 50 action steps (released setting) | 200 | **90.50** |  | 8.2 |
-| 25 + 10 | 200 | **89.00** | -1.50 (3.34) | 6.3 |
-| 5 + 50 | 200 | **92.50** | +2.00 (1.53) |  |
-| 10 + 10 | 200 | **88.00** | -2.50 (2.27) | 4.6 |
-| 5 + 10 | 200 | **88.00** | -2.50 (2.14) | 4.9 |
-| 2 + 10 | 200 | **90.00** | -0.50 (2.03) | 3.3 |
-| 1 + 10 | 200 | **92.00** | +1.50 (2.24) | 3.6 |
+| Video + action steps | Episodes | Average | vs released setting (se) | s per query, released server | s per query, models kept on the card |
+|---|---|---|---|---|---|
+| 25 video + 50 action steps (released setting) | 200 | **90.50** | | 8.18 | 4.16 |
+| 25 + 10 | 200 | **89.00** | -1.50 (3.34) | 6.31 | 2.50 |
+| 5 + 50 | 200 | **92.50** | +2.00 (1.53) | | |
+| 10 + 10 | 200 | **88.00** | -2.50 (2.27) | 4.62 | |
+| 5 + 10 | 200 | **88.00** | -2.50 (2.14) | 4.94 | 0.89 |
+| 2 + 10 | 200 | **90.00** | -0.50 (2.03) | 3.28 | |
+| 1 + 10 | 200 | **92.00** | +1.50 (2.24) | 3.62 | 0.58 |
+| 25-step schedule stopped after 10 steps, + 10 | 200 | **91.00** | +0.50 (2.83) | 4.93 | |
+| 25-step schedule stopped after 5 steps, + 10 | 200 | **93.50** | +3.00 (2.00) | 4.00 | 0.91 |
+| no video denoising (stopped after 0 steps), + 10 | 200 | **92.50** | +2.00 (2.00) | 3.68 | 0.50 |
 
 - **The released setting reproduces:** 90.5% against the paper's 90.7% on these tasks.
 - **No reduction of steps is separable from the released setting.** One video step with 10 action steps gives 92.0%
   (+1.5, se 2.2): 26 passes of the video model become 2 and 50 of the action expert become 10. With 200 episodes a
   loss of about 4 points or less would not be seen.
-- Seconds per query are medians with one stream alone on the card (`scripts/time_flowwam.sh`,
-  `results/flowwam/query_seconds.txt`). About 3 s of every query is not denoising: the released server moves the
-  text encoder, the VAE and the video model between CPU and GPU inside each query. Times with the models kept on
-  the card, and rows that stop the 25-step video schedule early (after 10, 5 and 0 steps, telling the action expert
-  the noise level), are running.
+- **The action expert does not need the imagined future on these tasks.** With no video denoising at all, the
+  video model makes one pass over the current frame and noise, the action expert is told that noise level (the way
+  training labels noisy visual features), and 10 action steps follow: 92.5% (+2.0, se 2.0). "Stopped" rows run the
+  first steps of the 25-step schedule and pass the level reached (`lwm/flowwam_server.py`, `LWM_VIDEO_STOP`).
+- **Time per query: 4.16 s to 0.50 s (8.3 times) with no measurable loss.** Medians over 8 queries, one stream alone
+  on the card (`scripts/time_flowwam.sh`, `results/flowwam/query_seconds.txt`). The released server moves the text
+  encoder, the VAE and the video model between CPU and GPU inside every query, which costs 3 to 4 s; with the models
+  kept on the card (`LWM_KEEP_ON_GPU=1`, same outputs) the released setting takes 4.16 s instead of 8.18 s.
+- Running: a subset of 8 harder, longer tasks (`TASKSET=hard`), and fewer than 10 action steps.

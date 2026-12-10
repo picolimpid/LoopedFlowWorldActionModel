@@ -17,8 +17,8 @@
 
 4. *FlowWAM (no loops; 25 video + 50 action denoising steps per query)* keeps its RoboTwin success rate with no
    video denoising and 10 action steps: 92.5% against 90.5% on 10 tasks x 20 episodes, at 0.50 s instead of 4.16 s
-   per query. On 8 harder tasks one video step is level with the released setting (74.4 against 76.3) and no video
-   denoising is 6 points lower, unevenly over tasks (section 6).
+   per query. On 8 harder tasks one video step is level with the released setting (71.1 against 69.6 on 280
+   episodes); no video denoising loses 18 points on two tasks and gains 22 on a third (section 6).
 
 All numbers except section 6 are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
 (trained with 4 loops of the weight-tied core); "elastic" is LoopedWAM-E (trained to run with 1-4 loops). A budget is
@@ -406,6 +406,21 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
   | 1 + 10 | 90 | 90 | 60 | 60 | 50 | 75 | 80 | 90 | **74.38** | -1.88 (1.62) |
   | no video denoising, + 10 | 80 | 95 | 35 | 45 | 70 | 70 | 85 | 80 | **70.00** | -6.25 (6.11) |
 
-  One video step stays within 2 points on every task but open_microwave. Without video denoising hanging_mug and
-  open_microwave lose 25-30 points and place_can_basket gains 25; with 20 episodes per task none of these is
-  established, so 30 more episodes with other seeds are running on the four tasks that differ most.
+  Thirty more episodes with other seeds on the four tasks that differed most (`TASKSET=hard4`, `SEED=1`) give 50
+  episodes per task; differences are paired by seed, se over episodes:
+
+  | Task (50 episodes) | Released setting | 1 + 10 | No video denoising, + 10 | No video denoising vs released (se) | First 20 / next 30 episodes of that difference |
+  |---|---|---|---|---|---|
+  | hanging_mug | 62 | 66 | 44 | -18 (9.3) | -30 / -10 |
+  | open_microwave | 60 | 60 | 42 | -18 (10.2) | -25 / -13 |
+  | place_can_basket | 46 | 52 | 68 | +22 (9.2) | +25 / +20 |
+  | blocks_ranking_size | 86 | 86 | 86 | 0 (6.4) | -10 / +7 |
+
+  - **One video step is level with the released setting on every task:** over all 280 hard episodes 71.07 against
+    69.64, +1.43 (se 1.19); at 0.58 s per query against 4.16 s.
+  - **No video denoising is task-dependent:** two tasks lose 18 points and one gains 22, each about 2 standard
+    errors and with the same sign in both batches of seeds.
+  - A choice per task between no video denoising and one step, made on the first 20 episodes and scored on the next
+    30 of these four tasks, gives 70.0% against 66.7% for one step everywhere and 60.8% for the released setting.
+    The 3 points come from place_can_basket alone, and the two settings differ by 0.08 s per query, so there is
+    little for a decider to save here; what it could add is success on tasks where the imagined future misleads.

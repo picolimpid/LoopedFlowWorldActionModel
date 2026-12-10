@@ -46,7 +46,19 @@ $LWM_PY -m lwm.rewrite.session --name astra_k2_a --resume
 # the same rule for any edit file (.pt of lwm.armc_fit, or a session's submitted.safetensors)
 $LWM_PY -m lwm.rewrite.judge --loops 2 --split select --gain 2.0 --out results/armc/judge/select_k2.json \
     C1_full=results/armc/offline/edits/C1_k2_full@k2.pt
+# another alignment: the 2 executed loops read video loops 2 and 3 instead of the last two (docs/RESULTS.md, section 4)
+$LWM_PY -m lwm.rewrite.session --name astra_k2_b --loops 2 --slots 2,3 --gpu 3
+$LWM_PY -m lwm.rewrite.judge --loops 2 --slots 2,3 --gain 1.75 --split report --out ... name=edit.pt
+CUDA_VISIBLE_DEVICES=3 $LWM_PY -m lwm.armc_fit --states data/states/fixed_k4_n2_reset7 --out results/armc/offline_align \
+    --loops 1,2 --objectives "2;1" --forms full,16 --align "2:2,3;1:2" --batch 8          # on server03
+# which loops to keep, and deciders for the number of loops (question 2 and question 1 offline)
+$LWM_PY -m lwm.skip_signal run --gpu 3 ; $LWM_PY -m lwm.skip_signal report
+$LWM_PY -m lwm.skip_signal decide-run --gpu 3 ; $LWM_PY -m lwm.skip_signal decide-report
 ```
+
+An engine process takes about 29 GB at its batch of 32 observations. Two of them beside a closed-loop evaluation
+filled a 96 GB card on 2026-12-09 and the evaluation's policy servers died of out-of-memory, leaving their parent
+waiting: send engine requests to the card that is not running a batched evaluation.
 
 The editor is GPT-6.2 Astra through the OpenAI API (`lwm/rewrite/editor.py`, the client of Unifiedmodel-Rewrite);
 the key is read in code from that project's env file, every call is written to `runs/openai_ledger.jsonl`, and no

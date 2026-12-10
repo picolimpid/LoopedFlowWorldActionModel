@@ -274,9 +274,15 @@ def main():
     p.add_argument('--map-ranks', default='16,1')
     p.add_argument('--lams', default='1e-3,1e-2,1e-1,1,10')
     p.add_argument('--rounds', type=int, default=3)
+    p.add_argument('--align', default='', help='video loops read with k executed loops in place of the last k, '
+                                               'e.g. "2:2,3;1:2" (found cheaper by lwm.skip_signal)')
     p.add_argument('--batch', type=int, default=32)
     p.add_argument('--every', type=int, default=1, help='use every n-th query (for a quick run)')
     a = p.parse_args()
+    if a.align:
+        import lwm.edits
+        lwm.edits.ALIGN.update({int(k): [int(x) for x in v.split(',')]
+                                for k, v in (item.split(':') for item in a.align.split(';'))})
     out = Path(a.out)
     (out / 'edits').mkdir(parents=True, exist_ok=True)
     models = Path(a.models)
@@ -327,7 +333,7 @@ def main():
     # ---- candidates; one pass over select picks every hyperparameter
     groups = {}                                           # row name -> list of candidate edits
     for k in ks:
-        groups[f'B1_gain_k{k}'] = [dict(plain(k, f'B1_gain_k{k}'), gain=g) for g in (1.25, 1.5, 2.0, 3.0, 4.0)]
+        groups[f'B1_gain_k{k}'] = [dict(plain(k, f'B1_gain_k{k}'), gain=g) for g in (1.25, 1.5, 1.75, 2.0, 3.0, 4.0)]
         groups[f'B2_oneloop_k{k}'] = [map_edit('one-loop', k, lam, None, one[k]) for lam in lams]
         for rank in map_ranks:
             c = [map_edit('end', k, lam, rank, end[k]) for lam in lams]

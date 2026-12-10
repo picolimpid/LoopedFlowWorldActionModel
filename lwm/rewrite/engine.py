@@ -27,6 +27,15 @@ Requests
         feed-forward matrix, 2048 wide), "gate.b" (the per-channel factor on the feed-forward output; one row).
         Keys "<what>.s<step>" plus ".r<executed loop>" for core blocks and "loop"; arrays [n, d] (token mean) or
         [n, 32, d], float16. "teacher": every step starts from the 4-loop pass's own input of that step.
+    {"type": "signals", "pools": {...}, "records": [ids], "seed": 42, "out": x.npz}
+        what a decider could look at before choosing which loops to run, from the unedited 4-loop pass:
+        kv_cos_k, kv_cos_v [n, 4, 4]: cosine similarity (per token, then mean over tokens and the 6 core blocks) of
+        the cached video keys / values of loop i and loop j; kv_rel_k, kv_rel_v [n, 4, 4]: |K_i - K_j| / |K_j|;
+        update [n, steps, 4]: |x_r - x_(r-1)| / |x_(r-1)| of the action tokens over executed loop r (x_0: after pre).
+    {"type": "latency", "pools": {...}, "records": [ids], "repeats": 30, "steps": [2, 10], "out": x.json}
+        wall-clock seconds for one observation at a time (batch 1, after warm-up; median over records x repeats):
+        "observe" (image encoding, the video pass that fills the key/value cache, text keys/values) and "act" for
+        every number of loops and of denoising steps. Meaningful only on a card that runs nothing else.
 A side is {"name", "loops": k, "loop_slots": optional list, "gain": optional g, "file": optional path}. The file is
 either an edit of lwm.edits (torch .pt: maps, gain, weight deltas) or replacement tensors for parameters of the
 action expert (.safetensors), which become weight deltas against the checkpoint.
@@ -171,6 +180,64 @@ class Engine:
             out['noise_gap'] = torch.cat(gap).numpy().astype(np.float32)
         np.savez(req['out'], **out)
         return dict(records=len(ids), sides=list(edits), seeds=seeds)
+
+    def signals(self, req):
+        from lwm.edits import CORE, LOOPS, PRE
+        ids, seed = list(req['records']), int(req.get('seed', 42))
+        store = {k: [] for k in ('kv_cos_k', 'kv_cos_v', 'kv_rel_k', 'kv_rel_v', 'update')}
+        for ctx, n in self.batches(req['pools'], ids):
+            for tag, cache in (('k', ctx.keys), ('v', ctx.values)):
+                cos, rel = torch.zeros(n, LOOPS, LOOPS), torch.zeros(n, LOOPS, LOOPS)
+                for b in range(CORE):
+                    x = [cache[PRE + CORE * loop + b].float() for loop in range(LOOPS)]
+                    for i in range(LOOPS):
+                        for j in range(LOOPS):
+                            c = torch.nn.functional.cosine_similarity(x[i], x[j], dim=-1)
+                            cos[:, i, j] += c.reshape(n, -1).mean(1).cpu() / CORE
+                            rel[:, i, j] += ((x[i] - x[j]).reshape(n, -1).norm(dim=1)
+                                             / x[j].reshape(n, -1).norm(dim=1)).cpu() / CORE
+                store['kv_cos_' + tag].append(cos)
+                store['kv_rel_' + tag].append(rel)
+            traces = []
+            self.run(ctx, self.noise(seed, n), plain(4), traces=traces)
+            steps = []
+            for t in traces:
+                states = [t['pre'].float()] + [x.float() for x in t['loop']]
+                steps.append(torch.stack([(b - a).reshape(n, -1).norm(dim=1) / a.reshape(n, -1).norm(dim=1)
+                                          for a, b in zip(states, states[1:])], 1).cpu())
+            store['update'].append(torch.stack(steps, 1))
+        out = {k: torch.cat(v).numpy().astype(np.float32) for k, v in store.items()}
+        np.savez(req['out'], ids=np.array(ids), cluster=np.array([i.rsplit('/', 1)[0] for i in ids]), **out)
+        return dict(records=len(ids), arrays={k: list(v.shape) for k, v in out.items()})
+
+    def latency(self, req):
+        ids, repeats = list(req['records']), int(req.get('repeats', 30))
+        clock = lambda: (torch.cuda.synchronize(), time.perf_counter())[1]
+        observe, act = [], {}
+        for i in ids:
+            part = load_records(req['pools'], [i])
+            images = np.stack([x['image'] for x in part]).astype(np.float32) / 127.5 - 1
+            image, proprio, context, mask, _ = self.policy.inputs(
+                'fixed', images, [x['state'] for x in part], [x['instruction'] for x in part], [42])
+            for rep in range(repeats + 3):
+                t0 = clock()
+                with torch.autocast('cuda', dtype=torch.bfloat16):
+                    ctx = FixedContext(self.model, self.model.encode_image(image), proprio, context, mask)
+                if rep >= 3:
+                    observe.append(clock() - t0)
+            noise = self.noise(42, 1)
+            for steps in req.get('steps', [2, 10]):
+                for k in (1, 2, 3, 4):
+                    for rep in range(repeats + 3):
+                        t0 = clock()
+                        with torch.autocast('cuda', dtype=torch.bfloat16):
+                            ctx.rollout(noise, int(steps), plain(k))
+                        if rep >= 3:
+                            act.setdefault(f'k{k}_n{steps}', []).append(clock() - t0)
+        result = dict(observe=float(np.median(observe)), act={k: float(np.median(v)) for k, v in act.items()},
+                      records=len(ids), repeats=repeats, gpu=torch.cuda.get_device_name(0))
+        Path(req['out']).write_text(json.dumps(result, indent=1))
+        return result
 
     def read(self, req):
         ids, what, seed = list(req['records']), list(req['what']), int(req.get('seed', 42))

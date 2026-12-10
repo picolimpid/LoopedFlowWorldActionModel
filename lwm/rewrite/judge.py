@@ -32,6 +32,8 @@ def main():
     p.add_argument('--plus', default=POOLS['plus'])
     p.add_argument('--guard-split', default='guard', choices=('guard', 'shift'))
     p.add_argument('--gpu', type=int, default=5)
+    p.add_argument('--slots', default='', help='video loops read by original and gain, e.g. 2,3 (default: the last k); '
+                                               'an edit file carries its own')
     p.add_argument('--out', required=True)
     a = p.parse_args()
     out = Path(a.out)
@@ -40,7 +42,8 @@ def main():
     rows = rec.assign([r for name, folder in pools.items() for r in rec.index_pool(name, str(ROOT / folder))])
     category = {r['id']: r['category'] for r in rows if 'category' in r}
     k = a.loops
-    sides = [dict(name='original', loops=k), dict(name='gain', loops=k, gain=a.gain)]
+    slots = dict(loop_slots=[int(x) for x in a.slots.split(',')]) if a.slots else {}
+    sides = [dict(name='original', loops=k, **slots), dict(name='gain', loops=k, gain=a.gain, **slots)]
     for item in a.edits:
         name, path = item.split('=', 1)
         sides.append(dict(name=name, loops=k, file=str((ROOT / path).resolve())))

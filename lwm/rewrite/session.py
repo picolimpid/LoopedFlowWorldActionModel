@@ -76,6 +76,12 @@ class Session:
             f.write(json.dumps(dict(t=time.strftime('%Y-%m-%dT%H:%M:%S'), **event)) + '\n')
 
     def engine(self, requests, tag):
+        slots = self.cfg.get('slots')
+        if slots:       # the session's own alignment: which video loops the k executed loops read
+            for req in requests:
+                for side in req.get('sides', []) + ([req['side']] if isinstance(req.get('side'), dict) else []):
+                    if side.get('loops') == self.cfg['loops'] and 'loop_slots' not in side:
+                        side['loop_slots'] = list(slots)
         return run_engine(requests, self.private / f'req_{tag}.json', self.cfg['gpu'])
 
     def pools(self):
@@ -109,7 +115,10 @@ class Session:
                 for r in split(s):
                     f.write(json.dumps({k: r[k] for k in keep if k in r}) + '\n')
         shared = ROOT / 'runs/original.safetensors'
-        k, gains = cfg['loops'], cfg['gains']
+        k = cfg['loops']
+        if k == 1 and max(cfg['gains']) < 4:        # one loop wants a larger gain than the grid for 2 and 3 loops
+            cfg['gains'] = cfg['gains'] + [3.5, 4.0]
+        gains = cfg['gains']
         sides = [dict(name='original', loops=k), dict(name=f'original@{k + 1}', loops=k + 1)] + \
                 [dict(name=f'g{g}', loops=k, gain=g) for g in gains]
         fit_ids = [r['id'] for r in split('fit')]
@@ -123,7 +132,8 @@ class Session:
             requests.append(dict(type='score', pools=self.pools(), records=[r['id'] for r in split('shift')],
                                  sides=sides, seeds=[42], out=str(self.private / 'census_shift.npz')))
         # the census depends only on the loops, the gain grid and the records: sessions with the same ones share it
-        cache = ROOT / 'runs/census' / f"k{k}_fit{cfg['counts']['fit']}_shift{cfg['counts']['shift']}"
+        cache = ROOT / 'runs/census' / (f"k{k}_fit{cfg['counts']['fit']}_shift{cfg['counts']['shift']}"
+                                        + ('_s' + ''.join(map(str, cfg['slots'])) if cfg.get('slots') else ''))
         if not (cache / 'census_fit.npz').exists():
             for result in self.engine(requests, 'census'):
                 if not result['ok']:
@@ -358,7 +368,7 @@ class Session:
             shutil.copyfile(self.work / 'edited/current.safetensors', self.dir / 'submitted.safetensors')
             k = self.cfg['loops']
             weights = {n: t.float() - self.original(n) for n, t in load_file(str(self.dir / 'submitted.safetensors')).items()}
-            torch.save(dict(name=self.name, loops=k, loop_slots=list(range(4 - k + 1, 5)), maps={}, gain=None,
+            torch.save(dict(name=self.name, loops=k, loop_slots=list(self.cfg.get('slots') or range(4 - k + 1, 5)), maps={}, gain=None,
                             weights=weights), self.dir / 'submitted.pt')
         (self.private / 'result.json').write_text(json.dumps(result, indent=1))
         self.state['phase'] = 'done'
@@ -483,6 +493,7 @@ def main():
     p.add_argument('--effort', default='max')
     p.add_argument('--cap-total', type=float, default=20.0, help='dollars for all sessions of this project')
     p.add_argument('--plus', default=POOLS['plus'], help='directory of LIBERO-Plus observations ("" for none)')
+    p.add_argument('--slots', default='', help='the video loops the executed loops read, e.g. 2,3 (default: the last k)')
     for key, value in DEFAULTS.items():
         if isinstance(value, (int, float)):
             p.add_argument('--' + key.replace('_', '-'), type=type(value), default=value)
@@ -503,6 +514,9 @@ def main():
     else:
         session.cfg = dict(DEFAULTS, pools=dict(lib=POOLS['lib'], **({'plus': a.plus} if a.plus else {})),
                            **{k: getattr(a, k) for k, v in DEFAULTS.items() if isinstance(v, (int, float))})
+        if a.slots:
+            session.cfg['slots'] = [int(x) for x in a.slots.split(',')]
+            assert len(session.cfg['slots']) == session.cfg['loops'], '--slots must name one video loop per executed loop'
     cfg = session.cfg
     session.editor = ScriptedEditor(a.script) if a.script else OpenAIEditor(
         a.name, session.private, model=a.model, effort=a.effort, cap_total=a.cap_total, cap_session=cfg['dollars'])

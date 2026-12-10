@@ -9,6 +9,12 @@ RESTART_ACK = 'Understood. I continue from my notes and the request log.'
 def task_text(cfg, census):
     k, b = cfg['loops'], cfg['budgets']
     shift = cfg['counts'].get('shift', 0)
+    slots = cfg.get('slots')
+    alignment = '' if not slots else (
+        f"  In this session the {k} executed loop(s) read the video cache of loop(s) {', '.join(map(str, slots))} instead: "
+        f"measured before the\n  session, the unchanged weights are closer to the 4-loop pass this way. Every side with {k} "
+        f"loop(s) uses this\n  alignment (original, gain, your edit); sides with another number of loops and the closed-loop "
+        f"rates below use\n  the default one.\n")
     return f'''TASK
 You edit the weights of a robot policy so that it needs less computation. The policy is LoopedWAM, a "looped world
 action model" for the LIBERO manipulation benchmark. Its action expert refines action tokens with a weight-tied core
@@ -36,9 +42,9 @@ HOW THE TARGET COMPUTES AN ACTION
     cross-attention to the instruction:   x = x + cross_attn.o(attention(cross_attn.q(norm3(x)), text keys, values))
     feed-forward:   a = gelu(ffn.0(norm2(x) * (1 + scale2) + shift2));   x = x + gate2 * ffn.2(a)
 - The video branch has its own 4 loops; the cache has one set of keys and values for every block of every loop.
-  With k loops the action expert runs pre, then the LAST k loops of the core (its r-th executed loop reads the video
-  cache of loop 4 - k + r), then coda. With 4 loops this is the trained model.
-- Measured before your session, closed loop on LIBERO (share of successful episodes): 4 loops 95.7%, 3 loops 93.8%,
+  With k loops the action expert runs pre, then k loops of the core, then coda; by default its r-th executed loop
+  reads the video cache of loop 4 - k + r (the last k). With 4 loops this is the trained model.
+{alignment}- Measured before your session, closed loop on LIBERO (share of successful episodes): 4 loops 95.7%, 3 loops 93.8%,
   2 loops 61.5%, 1 loop 11.5%. More denoising steps do not repair 2 loops (64.8% with 10 steps).
 
 THE DATA

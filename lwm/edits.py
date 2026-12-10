@@ -25,8 +25,11 @@ PRE, CORE, CODA, LOOPS = 3, 6, 3, 4
 LAST_CORE = PRE + CORE - 1   # physical index of the last block of the tied core
 
 
+ALIGN = {}      # {k: video loops read by the k executed loops}; empty: the last k (set by lwm.armc_fit --align only)
+
+
 def late(k):
-    return list(range(LOOPS - k + 1, LOOPS + 1))
+    return list(ALIGN.get(k) or range(LOOPS - k + 1, LOOPS + 1))
 
 
 def plain(k, name=None):

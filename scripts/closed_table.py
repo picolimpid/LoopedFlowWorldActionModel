@@ -4,7 +4,8 @@
     python scripts/closed_table.py [--first 20] [--base DIR] [--markdown] label=DIR [label=DIR ...]
 
 Each DIR is an output directory of lwm.libero_eval (<suite>/task<i>.json with one entry per episode). --first N keeps
-the first N episodes of every task, so that a 50-trial row can stand beside 20-trial rows. With --base the last
+the first N episodes of every task, so that a 50-trial row can stand beside 20-trial rows. DIR1+DIR2 pools the same
+row over disjoint sets of cases. With --base the last
 columns are the difference to that row over the episodes both rows have, in points, with a standard error clustered
 by task (episodes of a task share scene and instruction).
 """
@@ -20,11 +21,14 @@ SUITES = ('libero_spatial', 'libero_object', 'libero_goal', 'libero_10')
 
 def load(folder, first):
     out = {}
-    for path in glob.glob(os.path.join(folder, '*', 'task*.json')):
-        d = json.load(open(path))
-        for e in d['episodes']:
-            if first is None or e['episode'] < first:
-                out[(d['suite'], d['task'], e['episode'])] = float(e['success'])
+    for one in folder.split('+'):                 # DIR1+DIR2 pools rows over disjoint sets of cases
+        for path in glob.glob(os.path.join(one, '*', 'task*.json')):
+            d = json.load(open(path))
+            for e in d['episodes']:
+                if first is None or e['episode'] < first:
+                    key = (d['suite'], d['task'], e['episode'])
+                    assert key not in out, f'{key} is in two of the pooled directories'
+                    out[key] = float(e['success'])
     return out
 
 

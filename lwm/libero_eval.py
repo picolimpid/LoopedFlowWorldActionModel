@@ -65,11 +65,13 @@ def server(gpu, copy, args, requests, replies):
         for (loops, steps), rs in groups.items():
             torch.cuda.synchronize()
             t0 = time.perf_counter()
+            policy.query = [r.get('query', 0) for r in rs]    # index of each query in its episode, for schedules
             actions = policy.act(args.model, loops, steps, [r['image'] for r in rs], [r['state'] for r in rs],
                                  [r['instruction'] for r in rs], [r['seed'] for r in rs])
             torch.cuda.synchronize()
             log.write(json.dumps(dict(loops=loops, steps=steps, batch=len(rs), seconds=time.perf_counter() - t0,
-                                      **({'chosen': list(policy.chosen)} if policy.choice else {}))) + '\n')
+                                      **({'chosen': list(policy.chosen), 'worker': [r['worker'] for r in rs],
+                                          'query': policy.query, 'time': time.time()} if policy.choice else {}))) + '\n')
             for r, a in zip(rs, actions):
                 replies[r['worker']].put(a)
         log.flush()
@@ -184,7 +186,7 @@ def run_task(ask, suite_name, task_id, args):
                         set_cameras(env, False)
                     image, state = observation(obs)
                     chunk = ask(dict(image=image, state=state, instruction=instruction, seed=args.seed,
-                                     loops=args.loops, steps=args.steps))
+                                     loops=args.loops, steps=args.steps, query=queries))
                     pending = to_libero_actions(chunk)[:EXECUTED_ACTIONS].tolist()
                     if args.save_queries:
                         records.append((episode, queries, np.round((image + 1) * 127.5).astype(np.uint8),

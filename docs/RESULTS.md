@@ -19,8 +19,11 @@
    video denoising and 10 action steps: 92.5% against 90.5% on 10 tasks x 20 episodes, at 0.50 s instead of 4.16 s
    per query. On 8 harder tasks one video step is level with the released setting (71.1 against 69.6 on 280
    episodes); no video denoising loses 18 points on two tasks and gains 22 on a third (section 6).
-5. *Under perturbation every reduced loop budget costs success* (700 LIBERO-Plus cases: 1 / 2 / 3 loops are 11 / 5 /
-   3 points below 4 loops), and neither a budget per perturbation category nor a decider per episode recovers it
+5. *Under perturbation every reduced loop budget costs success* (1,400 LIBERO-Plus cases: 1 / 2 / 3 loops are 9.5 /
+   4.5 / 2.1 points below 4 loops), and no decider recovers it: a budget per perturbation category, per episode or
+   per query (a kernel decider on the action tokens) is level with or below a random choice at the same share of
+   cheap queries. A fixed schedule does better than a fixed budget: the 1-loop rewrite on every other query and 4
+   loops on the rest is 1.2 points (se 1.0) below 4 loops at 17% less time per query, 3.3 points above 2 loops
    (section 7).
 
 All numbers except section 6 are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
@@ -488,7 +491,61 @@ The control takes k1 at random with a fixed probability.
 | k1 | 100% | 59.3 | 56.07 | -9.29 (2.47) |
 
 - On 280 cases the decider is not better than choosing at random; it gives k1 to fewer queries than random 50% and
-  is level with it. Rows on 700 new cases (`data/plus_cases/test.json`) are running to settle this.
+  is level with it. Section 7.4 repeats the comparison on 700 new cases.
 - The threshold was set for half of the guard observations; in closed loop on the pilot cases it gave k1 to 26% of
   the queries. The decider's predictions for unseen cases lie in a narrow band (the 50% and 80% quantiles differ by
   0.03 in log cost), so the share moves a lot with the cases.
+
+### 7.4 The choice per query on 700 new cases (`data/plus_cases/test.json`), and fixed schedules
+
+The 700 cases are disjoint from pilot and guard, 100 per perturbation category. One episode per case, paired
+difference to k4 with the standard error clustered by task. "k1 queries" is the share measured in the run.
+
+| Policy | k1 queries | ms per query | Success | vs k4 (se) |
+|---|---|---|---|---|
+| k4 | 0% | 90.8 | 67.71 | |
+| k4, noise seed 43 | 0% | 90.8 | 68.57 | +0.86 (1.37) |
+| random, 26% | 26.1% | 82.6 | 68.00 | +0.29 (1.36) |
+| decider, threshold at the 50% quantile | 32.9% | 80.4 | 65.29 | -2.43 (1.27) |
+| decider, 80% quantile, k1 only on odd queries | 37.6% | 78.9 | 68.00 | +0.29 (1.53) |
+| k3 (fixed) | | 80.4 | 66.86 | -0.86 (1.55) |
+| k1 on every other query ("alternate") | 49.4% | 75.2 | 67.43 | -0.29 (1.43) |
+| k1 on 4 queries in a row of every 8 | 47.1% | 76.0 | 66.57 | -1.14 (1.29) |
+| random, 50% | 50.0% | 75.0 | 65.86 | -1.86 (1.58) |
+| k1 on 2 of every 3 queries | 65.1% | 70.3 | 64.57 | -3.14 (1.51) |
+| k2 (fixed) | | 70.0 | 63.86 | -3.86 (1.70) |
+| decider, 80% quantile | 77.6% | 66.3 | 63.43 | -4.29 (1.63) |
+| random, 78% | 77.6% | 66.3 | 63.29 | -4.43 (1.62) |
+| k1 | 100% | 59.3 | 59.57 | -8.14 (1.71) |
+
+- **The decider does not beat a random choice at the same share.** At 78% of the queries it is level with random
+  (+0.14, se 1.42); at 33% it is 2.7 points under random 26% (se 1.54). The kernel decider's prediction of the
+  offline cost (Spearman 0.46-0.50 on unseen cases) does not turn into closed-loop success.
+- **Its k1 choices come in runs.** On the guard observations a threshold at the 33 / 50 / 80% quantile gives runs
+  of 5.8 / 7.8 / 11.7 k1 queries on average (random: 1.4 / 1.9 / 4.4), and in 9 / 17 / 44% of the episodes every
+  query gets k1: the state after the pre blocks mostly identifies the episode (the offline k1 cost of consecutive
+  queries correlates 0.62). With k1 forbidden on two queries in a row the same decider is at 68.00 with 38% k1
+  queries, +2.71 (se 1.50) over the unrestricted decider at 33%; this is level with the plain alternating schedule
+  (+0.57, se 0.90, with fewer k1 queries), so the decider adds nothing to the schedule.
+- **Mixing loses less than proportionally.** If the loss were proportional to the share of k1 queries, 26 / 50 /
+  65 / 78% would cost 2.1 / 4.1 / 5.3 / 6.3 points; the random and scheduled rows lose -0.3 (a gain) / 0.3 to 1.9 /
+  3.1 / 4.4. Runs of 4 against runs of 1 at the same share: -0.86 (se 1.49), within noise.
+
+The alternating schedule on all three sets of cases (pilot 280, guard 420, new 700; `scripts/closed_table.py` with
+`DIR1+DIR2+DIR3`):
+
+| Policy | ms per query | pilot | guard | new | all 1,400 | vs k4 (se) |
+|---|---|---|---|---|---|---|
+| k4 | 90.8 | 65.36 | 68.81 | 67.71 | 67.57 | |
+| k3 (fixed) | 80.4 | 66.79 | 62.14 | 66.86 | 65.43 | -2.14 (1.06) |
+| alternate k1 / k4 | 75.2 | 63.93 | 66.19 | 67.43 | 66.36 | -1.21 (0.99) |
+| k2 (fixed) | 70.0 | 59.29 | 64.29 | 63.86 | 63.07 | -4.50 (1.15) |
+| k1 | 59.3 | 56.07 | 56.90 | 59.57 | 58.07 | -9.50 (1.18) |
+
+- Alternating is -1.2 points (se 1.0) from k4 at 17% less time per query; a second noise seed of k4 differs from
+  the first by 0.0 (se 1.1) on 1,120 of these cases. Against the fixed budgets on the same 1,400 cases: +0.93
+  (se 1.09) over k3, which takes 5 ms more, and +3.29 (se 1.20) over k2, which takes 5 ms less. With k1 on 2 of 3
+  queries (the time of k2) the difference to k2 is +0.71 (se 1.61) on the new cases.
+- So under perturbation the best measured point below 4 loops is a fixed alternation of the rewritten 1-loop
+  model and the released model. Its margin over a fixed 3 loops is within one standard error; the margin over 2
+  loops is not. What state the policy is in did not help to place the cheap queries.

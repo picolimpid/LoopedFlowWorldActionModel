@@ -237,6 +237,16 @@ def make_policy(a):
     folder.mkdir(parents=True, exist_ok=True)
     tag = f'{a.low}_k4_q{int(round(100 * a.share))}'
     torch.save(dict(name=f'decide_{tag}', choice=dict(base, kind='decide', threshold=threshold, decider=decider)), folder / f'decide_{tag}.pt')
+    for spec in a.schedule:                                     # name:period:phase,phase,...[:decide]
+        name, period, phases, *rest = spec.split(':')
+        where = dict(period=int(period), phases=[int(x) for x in phases.split(',')])
+        if rest == ['decide']:
+            choice = dict(base, kind='decide', threshold=threshold, decider=decider, **where)
+            name = f'decide_{tag}_{name}'
+        else:
+            choice = dict(base, kind='always', share=len(where['phases']) / where['period'], **where)
+            name = f'sched_{a.low}_k4_{name}'
+        torch.save(dict(name=name, choice=choice), folder / f'{name}.pt')
     for share in a.random:
         torch.save(dict(name=f'random_{a.low}_k4_{int(round(100 * share))}', choice=dict(base, kind='random', share=share)),
                    folder / f'random_{a.low}_k4_{int(round(100 * share))}.pt')
@@ -263,6 +273,9 @@ def main():
     p.add_argument('--low', default='k1', choices=tuple(EDITS))
     p.add_argument('--share', type=float, default=0.5, help='make-policy: share of observations given the low budget')
     p.add_argument('--random', type=float, nargs='*', default=[], help='make-policy: shares of the random controls')
+    p.add_argument('--schedule', nargs='*', default=[],
+                   help='make-policy: name:period:phases[:decide], the low budget only on queries with index %% period in phases '
+                        "(alt:2:1 = every other query; alt:2:1:decide = the decider, never on two queries in a row)")
     p.add_argument('--out', default='results/e4/decider')
     p.add_argument('--gpu', type=int, default=5)
     a = p.parse_args()

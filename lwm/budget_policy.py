@@ -31,6 +31,7 @@ class BudgetPolicy:
         self.edit = torch.load(edit, map_location='cpu', weights_only=False) if isinstance(edit, str) else edit
         self.choice = self.edit.pop('choice', None) if isinstance(self.edit, dict) else None    # lwm.budget_decider
         self.chosen = []                    # names of the budgets chosen by the last act() call, one per observation
+        self.query = None                   # index of each observation in its episode, set by the caller before act()
         self._random = np.random.default_rng(self.choice.get('seed', 0)) if self.choice else None
         self.models, self.norm = {}, {}
         if elastic:
@@ -47,13 +48,19 @@ class BudgetPolicy:
 
     def choose_and_roll(self, parent, latents, proprio, context, mask, noise, steps):
         """A budget per observation (lwm.budget_decider): 'low' where the decider's predicted cost of the low budget
-        is at most the threshold (kind 'decide'), or with probability `share` (kind 'random'); 'high' otherwise."""
+        is at most the threshold (kind 'decide'), with probability `share` (kind 'random'), or always (kind
+        'always'); 'high' otherwise. With `period` and `phases` the low budget is allowed only on the queries of an
+        episode whose index modulo `period` is in `phases` (period 2, phases [1]: never on two queries in a row)."""
         from lwm.edits import FixedContext, plain
         c = self.choice
         self.chosen, out = [], []
         for i in range(len(noise)):
             ctx = FixedContext(parent, latents[i:i + 1], proprio[i:i + 1], context[i:i + 1], mask[i:i + 1])
-            if c['kind'] == 'random':
+            if c.get('period') and (self.query[i] if self.query else 0) % c['period'] not in c['phases']:
+                low = False
+            elif c['kind'] == 'always':
+                low = True
+            elif c['kind'] == 'random':
                 low = self._random.random() < c['share']
             else:
                 d = c['decider']

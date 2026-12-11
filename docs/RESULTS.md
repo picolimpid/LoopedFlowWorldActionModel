@@ -23,7 +23,8 @@
    4.5 / 2.1 points below 4 loops), and no decider recovers it: a budget per perturbation category, per episode or
    per query (a kernel decider on the action tokens) is level with or below a random choice at the same share of
    cheap queries. A fixed schedule does better than a fixed budget: the 1-loop rewrite on every other query and 4
-   loops on the rest is 1.2 points (se 1.0) below 4 loops at 17% less time per query, 3.3 points above 2 loops
+   loops on the rest is 1.2 points (se 1.0) below 4 loops at 17% less time per query, 3.3 points above 2 loops.
+   On standard LIBERO the same schedule is level with a fixed 2 loops (94.7 against 94.6; 4 loops 95.65)
    (section 7).
 
 All numbers except section 6 are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
@@ -549,3 +550,17 @@ The alternating schedule on all three sets of cases (pilot 280, guard 420, new 7
 - So under perturbation the best measured point below 4 loops is a fixed alternation of the rewritten 1-loop
   model and the released model. Its margin over a fixed 3 loops is within one standard error; the margin over 2
   loops is not. What state the policy is in did not help to place the cheap queries.
+
+### 7.5 The same schedules on standard LIBERO (no perturbation, 2,000 episodes per row)
+
+| Policy | ms per query | Spatial | Object | Goal | Long | Average | vs k4 (se) |
+|---|---|---|---|---|---|---|---|
+| k4 | 90.8 | | | | | 95.65 | |
+| alternate k1 / k4 | 75.5 | 95.8 | 99.0 | 95.4 | 88.6 | 94.70 | -0.95 (0.56) |
+| k1 on 2 of every 3 queries | 70.4 | 93.0 | 99.6 | 95.4 | 86.6 | 93.65 | -2.00 (0.81) |
+| k2 (fixed; reads video loops 2, 3; gain 1.75) | 70.0 | 97.4 | 98.8 | 92.2 | 90.0 | 94.60 | -1.05 (1.17) |
+| k1 | 59.3 | 94.4 | 98.6 | 87.0 | 85.0 | 91.25 | -4.40 (1.26) |
+
+- Without perturbation the alternation has no advantage over a fixed 2 loops: +0.10 (se 1.23) at 5 ms more per
+  query, and at the time of 2 loops (k1 on 2 of 3 queries) -0.95 (se 1.36). Its advantage is specific to the
+  perturbed cases, where 2 loops lose 4.5 points and the alternation 1.2.

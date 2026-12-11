@@ -15,13 +15,13 @@
    69.1%; 91.25% on all 2,000 episodes, 4.4 points below 4 loops). With 2 loops the rewrites recover to 91-95% but do not beat alignment + gain (section 3.3). An editor
    LLM (three sessions, US$8.41) finds edits that pass the pre-set rule and is behind or level with the scripted fit.
 
-5. *Under perturbation every reduced loop budget costs success* (700 LIBERO-Plus cases: 1 / 2 / 3 loops are 11 / 5 /
-   3 points below 4 loops), and neither a budget per perturbation category nor a decider per episode recovers it
-   (section 7).
 4. *FlowWAM (no loops; 25 video + 50 action denoising steps per query)* keeps its RoboTwin success rate with no
    video denoising and 10 action steps: 92.5% against 90.5% on 10 tasks x 20 episodes, at 0.50 s instead of 4.16 s
    per query. On 8 harder tasks one video step is level with the released setting (71.1 against 69.6 on 280
    episodes); no video denoising loses 18 points on two tasks and gains 22 on a third (section 6).
+5. *Under perturbation every reduced loop budget costs success* (700 LIBERO-Plus cases: 1 / 2 / 3 loops are 11 / 5 /
+   3 points below 4 loops), and neither a budget per perturbation category nor a decider per episode recovers it
+   (section 7).
 
 All numbers except section 6 are from this repository's code on the released LoopedWAM checkpoints (LIBERO). "Fixed" is LoopedWAM
 (trained with 4 loops of the weight-tied core); "elastic" is LoopedWAM-E (trained to run with 1-4 loops). A budget is

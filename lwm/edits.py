@@ -161,6 +161,19 @@ class FixedContext:
                           trace=trace)
         return expert.post(out)
 
+    def pre_state(self, noise, steps):
+        """Action tokens after the pre blocks at the first denoising step, mean over the 32 tokens: [B, 512]. It does not
+        depend on the number of loops or on an edit of the core, so a decider can read it before choosing them."""
+        expert = self.model.action_expert
+        times, _ = self.schedule(steps, noise)
+        emb = expert.time_embedding(sinusoidal_embedding_1d(expert.freq_dim, times[0].expand(len(noise))))
+        tmod = expert.time_projection(emb).unflatten(1, (6, expert.hidden_dim))
+        x = expert.action_encoder(noise)
+        for j in range(PRE):
+            x = block_pass(self.model.mot, j, j, x, expert.get_freqs(noise.shape[1]), tmod, self.mask, self.keys,
+                           self.values, self.attention, self.text_kv)
+        return x.float().mean(1)
+
     def rollout(self, noise, steps, edit, traces=None, inputs=None, want=()):
         """Euler steps from `noise`. With `inputs` (the states z_j of another rollout) every step starts from the
         given state instead of its own previous output (teacher forcing); `traces` collects one trace per step,

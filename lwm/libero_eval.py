@@ -68,7 +68,8 @@ def server(gpu, copy, args, requests, replies):
             actions = policy.act(args.model, loops, steps, [r['image'] for r in rs], [r['state'] for r in rs],
                                  [r['instruction'] for r in rs], [r['seed'] for r in rs])
             torch.cuda.synchronize()
-            log.write(json.dumps(dict(loops=loops, steps=steps, batch=len(rs), seconds=time.perf_counter() - t0)) + '\n')
+            log.write(json.dumps(dict(loops=loops, steps=steps, batch=len(rs), seconds=time.perf_counter() - t0,
+                                      **({'chosen': list(policy.chosen)} if policy.choice else {}))) + '\n')
             for r, a in zip(rs, actions):
                 replies[r['worker']].put(a)
         log.flush()

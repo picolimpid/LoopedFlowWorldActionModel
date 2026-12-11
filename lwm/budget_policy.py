@@ -29,6 +29,9 @@ class BudgetPolicy:
     def __init__(self, vae, text_cache, *, fixed=None, elastic=None, benchmark='libero', device='cuda', edit=None):
         self.device = device
         self.edit = torch.load(edit, map_location='cpu', weights_only=False) if isinstance(edit, str) else edit
+        self.choice = self.edit.pop('choice', None) if isinstance(self.edit, dict) else None    # lwm.budget_decider
+        self.chosen = []                    # names of the budgets chosen by the last act() call, one per observation
+        self._random = np.random.default_rng(self.choice.get('seed', 0)) if self.choice else None
         self.models, self.norm = {}, {}
         if elastic:
             self.models['elastic'], _ = load_elastic(elastic, vae, device=device)
@@ -41,6 +44,27 @@ class BudgetPolicy:
             self.norm['fixed'] = load_normalizers(str(Path(fixed).with_name('dataset_stats.json')), MODES[benchmark])
         self.text = TextCache(text_cache)
         self._noise = {}
+
+    def choose_and_roll(self, parent, latents, proprio, context, mask, noise, steps):
+        """A budget per observation (lwm.budget_decider): 'low' where the decider's predicted cost of the low budget
+        is at most the threshold (kind 'decide'), or with probability `share` (kind 'random'); 'high' otherwise."""
+        from lwm.edits import FixedContext, plain
+        c = self.choice
+        self.chosen, out = [], []
+        for i in range(len(noise)):
+            ctx = FixedContext(parent, latents[i:i + 1], proprio[i:i + 1], context[i:i + 1], mask[i:i + 1])
+            if c['kind'] == 'random':
+                low = self._random.random() < c['share']
+            else:
+                d = c['decider']
+                x = (ctx.pre_state(noise[i:i + 1], steps).double().cpu() - d['mu']) / d['sd']
+                dist = (x ** 2).sum(1)[:, None] + d['norm'][None] - 2 * x @ d['support'].T
+                low = float(torch.exp(-d['g'] * dist) @ d['alpha'] + d['mean']) <= c['threshold']
+            name = c['low_name'] if low else c['high_name']
+            edit = c['low'] if low else c['high']
+            self.chosen.append(name)
+            out.append(ctx.rollout(noise[i:i + 1], steps, edit or plain(4)))
+        return torch.cat(out)
 
     def parent(self, name):
         return self.models[name].parent if name == 'elastic' else self.models[name]
@@ -78,6 +102,8 @@ class BudgetPolicy:
                               context_mask=mask)
                 schedule = (loops,) * steps if isinstance(loops, int) else tuple(loops)
                 z = model.rollout(sample, schedule, noise)
+            elif self.choice:
+                z = self.choose_and_roll(parent, latents, proprio, context, mask, noise, steps)
             else:
                 z = fixed_rollout(parent, latents, proprio, context, mask, noise, loops, steps, edit=self.edit)
         z = z.float().cpu()

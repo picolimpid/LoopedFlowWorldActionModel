@@ -15,6 +15,9 @@
    69.1%; 91.25% on all 2,000 episodes, 4.4 points below 4 loops). With 2 loops the rewrites recover to 91-95% but do not beat alignment + gain (section 3.3). An editor
    LLM (three sessions, US$8.41) finds edits that pass the pre-set rule and is behind or level with the scripted fit.
 
+5. *Under perturbation every reduced loop budget costs success* (700 LIBERO-Plus cases: 1 / 2 / 3 loops are 11 / 5 /
+   3 points below 4 loops), and neither a budget per perturbation category nor a decider per episode recovers it
+   (section 7).
 4. *FlowWAM (no loops; 25 video + 50 action denoising steps per query)* keeps its RoboTwin success rate with no
    video denoising and 10 action steps: 92.5% against 90.5% on 10 tasks x 20 episodes, at 0.50 s instead of 4.16 s
    per query. On 8 harder tasks one video step is level with the released setting (71.1 against 69.6 on 280
@@ -257,8 +260,9 @@ Two more rows on the 800 episodes of 3.3: the 1-loop Astra edit (video loop 2, h
 - With 280 cases the repaired 2-loop rows cannot be ranked (standard errors of 2.2-2.6 points).
 - The alignment helps at 3 loops too: video loops 1 2 3 give 60.7 against 56.1 for the default, a paired
   difference of +4.64 (se 2.64).
-- **3 loops with the alignment and one gain match 4 loops under perturbation:** video loops 1 2 3 with gain 1.3
-  give 66.79, +1.43 (se 2.08) against 4 loops, with no weight changed. It is the only reduced budget that does.
+- 3 loops with the alignment and one gain (video loops 1 2 3, gain 1.3) give 66.79, +1.43 (se 2.08) against
+  4 loops on these 280 cases. **This did not hold on 420 other cases** (section 7: -6.67, se 1.97; -3.4 over all
+  700): no reduced budget matches 4 loops under perturbation.
 - **Time per query** (one observation, batch 1, card otherwise idle, RTX PRO 6000; `results/latency/`): observing
   (image encoding and the video pass with its 4 loops) takes 37 ms in every row; the action pass with 2 steps takes
   54 / 44 / 33 / 23 ms for 4 / 3 / 2 / 1 loops. A query is therefore 91 / 80 / 70 / 59 ms: 2 loops save 23% and
@@ -428,3 +432,63 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
     30 of these four tasks, gives 70.0% against 66.7% for one step everywhere and 60.8% for the released setting.
     The 3 points come from place_can_basket alone, and the two settings differ by 0.08 s per query, so there is
     little for a decider to save here; what it could add is success on tasks where the imagined future misleads.
+
+## 7. E4: a decider for the number of loops under perturbation (`lwm.budget_decider`)
+
+Budgets: k1 = 1 loop reading video loop 2 with the C1 change of the tied feed-forward matrix; k2 = 2 loops reading
+video loops 2 3, gain 1.75; k3 = 3 loops reading video loops 1 2 3, gain 1.3; k4 = the released model. A query takes
+59 / 70 / 80 / 91 ms (section 3.4). Fixed model, 2 steps, one episode per LIBERO-Plus case.
+
+### 7.1 The budgets on 420 other cases (`data/plus_cases/guard.json`)
+
+| Budget | Pilot, 280 cases | Guard, 420 cases | Guard, vs k4 (se) | All 700, vs k4 |
+|---|---|---|---|---|
+| k1 | 56.1 | 56.9 | -11.90 (2.16) | -10.9 |
+| k2 | 59.3 | 64.3 | -4.52 (1.94) | -5.1 |
+| k3 | 66.8 | 62.1 | -6.67 (1.97) | -3.4 |
+| k4 | 65.4 | 68.8 | | |
+
+- Every reduced budget costs success under perturbation: about 11, 5 and 3 points for 1, 2 and 3 loops. The pilot's
+  "3 loops match 4" was chance. (The C1 change was fitted on observations of half of the guard cases, so k1 on
+  guard is partly in-sample; pilot is not, and gives the same 56%.)
+- Noise floor: k4 with another noise seed gives 67.4, and the two seeds agree on only 87.6% of the 420 cases.
+- By perturbation category over the 700 cases, k1 against k3: camera viewpoints -16.0 (se 5.5), light -11.0 (4.5),
+  sensor noise -10.0 (5.4), background textures -7.0 (3.6), language -5.0 (4.1), robot initial states -3.0 (5.0),
+  objects layout 0.0 (3.5). One budget per category, chosen on one set of cases and scored on the other, does not
+  beat a fixed budget: chosen on pilot it gives 64.8% at 78.9 ms on guard (always k3: 62.1 at 80.4 ms; always k4:
+  68.8 at 90.8 ms); chosen on guard it picks k4 for six of the seven categories.
+
+### 7.2 What a decider could use (11,464 saved observations of the 4-loop policy in the guard cases)
+
+- The offline cost of a budget (mae to the 4-loop chunk, same noise; k1 0.055, k2 0.051, k3 0.025) says something
+  about closed loop: a case's mean cost separates "the budget fails where 4 loops succeed" from "both succeed" with
+  AUC 0.72 (k1), 0.70 (k2), 0.59 (k3).
+- Before the core loops run, the action tokens after the pre blocks predict that cost on unseen cases with rank
+  correlation 0.49 (k1), 0.36 (k2), 0.33 (k3) (kernel ridge; ceiling from another noise seed 0.90-0.96). On
+  unperturbed LIBERO the same decider reached 0.76 (section 4).
+- **A choice per episode has about 1 point to give.** Giving k1 to the share of guard cases with the lowest
+  predicted cost and k4 to the rest, against mixing at random to the same share: +0.2 to +1.9 points (se about 1)
+  at shares of 25-75%; with the true offline cost in place of the prediction, +0.2 to +1.9.
+- 81% of the variance of the k1 cost is between the queries of an episode and 19% between episodes, so the choice
+  that could matter is per query.
+
+### 7.3 A choice per query in closed loop (pilot, 280 cases)
+
+The policy reads the action tokens after the pre blocks of the first denoising step (they do not depend on the
+budget), predicts log cost of k1 with the kernel decider fitted on the guard observations, and runs k1 if the
+prediction is under a threshold, else k4 (`lwm.budget_policy`, policy files from `lwm.budget_decider make-policy`).
+The control takes k1 at random with a fixed probability.
+
+| Policy | Queries with k1 | ms per query | Success | vs k4 (se) |
+|---|---|---|---|---|
+| k4 | 0% | 90.8 | 65.36 | |
+| random, 15% | 15.6% | 85.9 | 65.36 | 0.00 (1.75) |
+| decider | 25.9% | 82.6 | 62.14 | -3.21 (1.55) |
+| random, 50% | 50.7% | 74.8 | 62.86 | -2.50 (2.17) |
+| k1 | 100% | 59.3 | 56.07 | -9.29 (2.47) |
+
+- On 280 cases the decider is not better than choosing at random; it gives k1 to fewer queries than random 50% and
+  is level with it. Rows on 700 new cases (`data/plus_cases/test.json`) are running to settle this.
+- The threshold was set for half of the guard observations; in closed loop on the pilot cases it gave k1 to 26% of
+  the queries. The decider's predictions for unseen cases lie in a narrow band (the 50% and 80% quantiles differ by
+  0.03 in log cost), so the share moves a lot with the cases.

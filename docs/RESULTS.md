@@ -437,6 +437,37 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
     The 3 points come from place_can_basket alone, and the two settings differ by 0.08 s per query, so there is
     little for a decider to save here; what it could add is success on tasks where the imagined future misleads.
 
+### Randomized scenes (`demo_randomized`): the video steps start to matter
+
+The same 10 tasks, 20 episodes each, the same seeds per task, in RoboTwin's randomized configuration: a random
+background texture on the table and the wall, distractor objects on the table, random lighting, table height
++-0.03 m (`TASK_CONFIG=demo_randomized`; the paper reports 92.1% over all 50 tasks). Differences are paired with
+the released setting in the same scenes; standard errors are clustered by task. Seconds per query are those of the
+table above (models kept on the card).
+
+| Video + action steps | adjust_bottle | beat_block_hammer | click_bell | move_stapler_pad | place_dual_shoes | place_object_stand | press_stapler | rotate_qrcode | stamp_seal | turn_switch | Average | vs released setting (se) | Clean scenes | s per query |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 25 + 50 (released setting) | 100 | 100 | 95 | 95 | 85 | 100 | 90 | 95 | 100 | 90 | **95.00** | | 90.5 | 4.16 |
+| 25 + 10 | 100 | 100 | 95 | 95 | 75 | 95 | 95 | 90 | 95 | 100 | **94.00** | -1.00 (1.80) | 89.0 | 2.50 |
+| 5 + 10 | 100 | 95 | 95 | 85 | 75 | 90 | 95 | 100 | 90 | 90 | **91.50** | -3.50 (1.98) | 88.0 | 0.89 |
+| 1 + 10 | 100 | 100 | 90 | 80 | 65 | 95 | 95 | 95 | 95 | 75 | **89.00** | -6.00 (2.56) | 92.0 | 0.58 |
+| no video denoising, + 10 | 100 | 95 | 100 | 85 | 80 | 95 | 90 | 95 | 90 | 60 | **89.00** | -6.00 (3.06) | 92.5 | 0.50 |
+| 1 + 5 | 100 | 100 | 95 | 85 | 90 | 95 | 95 | 85 | 95 | 70 | **91.00** | -4.00 (2.45) | 92.5 | 0.38 |
+
+- **The released setting holds in randomized scenes:** 95.0% on these 200 episodes (90.5% in clean scenes).
+- **Fewer action steps still cost nothing:** 25 + 10 gives 94.0% (-1.0, se 1.8) at 2.50 s instead of 4.16 s.
+- **Fewer video steps lose success here, unlike in clean scenes:** with 10 action steps, 25 / 5 / 1 / 0 video
+  steps give 94.0 / 91.5 / 89.0 / 89.0. The two settings with 25 video steps average 94.5, the three with at most
+  one 89.7: -4.8 (se 2.7, 10 tasks). In clean scenes the same contrast is +2.6 (se 1.9).
+- **The loss sits in two tasks:** turn_switch succeeds in 38 of 40 episodes with 25 video steps and in 41 of 60
+  with at most one (clean scenes: 31 of 40 and 43 of 60, no difference); move_stapler_pad falls from 95 to 80-85.
+  Without turn_switch the contrast is -2.4 (se 1.3).
+- At 1.8 standard errors over 10 tasks this is not established by these episodes alone; the next table repeats the
+  four tasks with other seeds.
+- Two runs needed repairs, neither changing an episode's seeds: another user's job joined card 6 and exhausted its
+  memory (three tasks of "no video denoising" rerun in full), and the last stream of 1 + 5 was reclaimed by the
+  idle rule at 13 of 20 episodes (rerun in full). The partial logs are kept as `*.log.partial` and not counted.
+
 ## 7. E4: a decider for the number of loops under perturbation (`lwm.budget_decider`)
 
 Budgets: k1 = 1 loop reading video loop 2 with the C1 change of the tied feed-forward matrix; k2 = 2 loops reading

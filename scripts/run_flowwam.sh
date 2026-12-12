@@ -3,7 +3,8 @@
 # one after another, stop the server. Nothing holds the card after the last task.
 #   scripts/run_flowwam.sh <gpu> <port> <tag> <episodes> <task> [<task> ...]
 # Environment: VIDEO_INFERENCE_STEPS (25), ACTION_INFERENCE_STEPS (50), ACTION_COND_SIGMA (0.0), EXECUTE_WINDOW (25),
-# SEED (0), WAIT_PID=<pid> waits for that process to exit first, LWM_SERVER=1 serves with lwm/flowwam_server.py
+# SEED (0), TASK_CONFIG (demo_clean; demo_randomized = cluttered table, random backgrounds, lights and table height),
+# WAIT_PID=<pid> waits for that process to exit first, LWM_SERVER=1 serves with lwm/flowwam_server.py
 # (query times in the log; LWM_VIDEO_STOP=<m> stops the video schedule after m steps).
 # Logs: logs/flowwam/<tag>/server.log and <task>.log; RoboTwin writes ext/RoboTwin/eval_result/<task>/flowwam/...
 # Local changes in ext/RoboTwin (stable_2.0): script/eval_policy.py takes the number of episodes from
@@ -48,7 +49,7 @@ export VK_ICD_FILENAMES=/etc/vulkan/icd.d/nvidia_icd.json __EGL_VENDOR_LIBRARY_D
 export SERVER_HOST=127.0.0.1 SERVER_PORT=$port EXECUTE_WINDOW=${EXECUTE_WINDOW:-25}
 for task in "$@"; do
   echo "== $(date '+%F %T') $task"
-  bash inference/robotwin_policy/eval.sh "$task" demo_clean "${SEED:-0}" "$gpu" > "$log/$task.log" 2>&1
+  bash inference/robotwin_policy/eval.sh "$task" "${TASK_CONFIG:-demo_clean}" "${SEED:-0}" "$gpu" > "$log/$task.log" 2>&1
   grep -a "Success rate" "$log/$task.log" | tail -1 | sed 's/\x1b\[[0-9;]*m//g'
 done
 echo "== $(date '+%F %T') ALL_DONE"

@@ -437,7 +437,7 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
     The 3 points come from place_can_basket alone, and the two settings differ by 0.08 s per query, so there is
     little for a decider to save here; what it could add is success on tasks where the imagined future misleads.
 
-### Randomized scenes (`demo_randomized`): the video steps start to matter
+### Randomized scenes (`demo_randomized`)
 
 The same 10 tasks, 20 episodes each, the same seeds per task, in RoboTwin's randomized configuration: a random
 background texture on the table and the wall, distractor objects on the table, random lighting, table height
@@ -456,14 +456,29 @@ table above (models kept on the card).
 
 - **The released setting holds in randomized scenes:** 95.0% on these 200 episodes (90.5% in clean scenes).
 - **Fewer action steps still cost nothing:** 25 + 10 gives 94.0% (-1.0, se 1.8) at 2.50 s instead of 4.16 s.
-- **Fewer video steps lose success here, unlike in clean scenes:** with 10 action steps, 25 / 5 / 1 / 0 video
-  steps give 94.0 / 91.5 / 89.0 / 89.0. The two settings with 25 video steps average 94.5, the three with at most
-  one 89.7: -4.8 (se 2.7, 10 tasks). In clean scenes the same contrast is +2.6 (se 1.9).
-- **The loss sits in two tasks:** turn_switch succeeds in 38 of 40 episodes with 25 video steps and in 41 of 60
-  with at most one (clean scenes: 31 of 40 and 43 of 60, no difference); move_stapler_pad falls from 95 to 80-85.
-  Without turn_switch the contrast is -2.4 (se 1.3).
-- At 1.8 standard errors over 10 tasks this is not established by these episodes alone; the next table repeats the
-  four tasks with other seeds.
+- **In these 200 episodes fewer video steps look worse:** with 10 action steps, 25 / 5 / 1 / 0 video steps give
+  94.0 / 91.5 / 89.0 / 89.0. The two settings with 25 video steps average 94.5, the three with at most one 89.7:
+  -4.8 (se 2.7, 10 tasks), against +2.6 (se 1.9) for the same contrast in clean scenes. Most of it is turn_switch
+  (38 of 40 episodes with 25 video steps, 41 of 60 with at most one) and move_stapler_pad (95 against 80-85).
+- **Other seeds do not confirm it for 1 or 5 video steps.** The four tasks that differed most, 30 more episodes
+  each with other seeds (`TASKSET=rand4`, `SEED=1`), all with 10 action steps; differences are paired by seed with
+  25 video steps, se over episodes:
+
+  | Video steps (+ 10 action steps) | turn_switch | move_stapler_pad | place_dual_shoes | stamp_seal | Average, 200 episodes | vs 25 video steps (se) | First 20 / next 30 episodes of that difference |
+  |---|---|---|---|---|---|---|---|
+  | 25 | 86 | 84 | 68 | 88 | **81.5** | | |
+  | 5 | 84 | 80 | 80 | 88 | **83.0** | +1.5 (3.3) | -6.2 / +6.7 |
+  | 1 | 74 | 80 | 78 | 90 | **80.5** | -1.0 (3.6) | -12.5 / +6.7 |
+  | no video denoising | 66 | 78 | 82 | 78 | **76.0** | -5.5 (3.8) | -12.5 / -0.8 |
+
+  Each cell is 50 episodes. On the new seeds 25 video steps fall from 91 to 75 on these tasks and 1 step stays at
+  79-82: the gap in the first 20 episodes was a favourable draw for the 25-step settings, and tasks picked for
+  the largest gap regress.
+  - **One or five video steps are level with 25 in randomized scenes too.** With the six other tasks (20 episodes
+    each) the 10-task averages are 90.1 / 90.7 / 89.7 for 25 / 5 / 1 video steps.
+  - **No video denoising is task-dependent again:** turn_switch 66 against 86 (-20, se 7.0; -40 and -7 in the two
+    batches), stamp_seal -10 (se 5.9), place_dual_shoes +14 (se 8.6); 87.9 over the 10 tasks.
+  - Not yet run on the new seeds: the released setting (25 + 50), so the table compares with 25 + 10.
 - Two runs needed repairs, neither changing an episode's seeds: another user's job joined card 6 and exhausted its
   memory (three tasks of "no video denoising" rerun in full), and the last stream of 1 + 5 was reclaimed by the
   idle rule at 13 of 20 episodes (rerun in full). The partial logs are kept as `*.log.partial` and not counted.

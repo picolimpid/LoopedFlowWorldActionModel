@@ -460,25 +460,31 @@ table above (models kept on the card).
   94.0 / 91.5 / 89.0 / 89.0. The two settings with 25 video steps average 94.5, the three with at most one 89.7:
   -4.8 (se 2.7, 10 tasks), against +2.6 (se 1.9) for the same contrast in clean scenes. Most of it is turn_switch
   (38 of 40 episodes with 25 video steps, 41 of 60 with at most one) and move_stapler_pad (95 against 80-85).
-- **Other seeds do not confirm it for 1 or 5 video steps.** The four tasks that differed most, 30 more episodes
-  each with other seeds (`TASKSET=rand4`, `SEED=1`), all with 10 action steps; differences are paired by seed with
-  25 video steps, se over episodes:
+- **Other seeds: the number of video steps does not matter, but every reduced setting is below the released one.**
+  The four tasks that differed most, 30 more episodes each with other seeds (`TASKSET=rand4`, `SEED=1`). Each cell
+  is 50 episodes; differences are paired by seed with the released setting, se over episodes:
 
-  | Video steps (+ 10 action steps) | turn_switch | move_stapler_pad | place_dual_shoes | stamp_seal | Average, 200 episodes | vs 25 video steps (se) | First 20 / next 30 episodes of that difference |
+  | Video + action steps | turn_switch | move_stapler_pad | place_dual_shoes | stamp_seal | Average, 200 episodes | vs released setting (se) | First 20 / next 30 episodes of that difference |
   |---|---|---|---|---|---|---|---|
-  | 25 | 86 | 84 | 68 | 88 | **81.5** | | |
-  | 5 | 84 | 80 | 80 | 88 | **83.0** | +1.5 (3.3) | -6.2 / +6.7 |
-  | 1 | 74 | 80 | 78 | 90 | **80.5** | -1.0 (3.6) | -12.5 / +6.7 |
-  | no video denoising | 66 | 78 | 82 | 78 | **76.0** | -5.5 (3.8) | -12.5 / -0.8 |
+  | 25 + 50 (released setting) | 90 | 88 | 78 | 94 | **87.5** | | |
+  | 25 + 10 | 86 | 84 | 68 | 88 | **81.5** | -6.0 (3.4) | -1.2 / -9.2 |
+  | 5 + 10 | 84 | 80 | 80 | 88 | **83.0** | -4.5 (3.4) | -7.5 / -2.5 |
+  | 1 + 10 | 74 | 80 | 78 | 90 | **80.5** | -7.0 (3.4) | -13.8 / -2.5 |
+  | no video denoising, + 10 | 66 | 78 | 82 | 78 | **76.0** | -11.5 (3.6) | -13.8 / -10.0 |
 
-  Each cell is 50 episodes. On the new seeds 25 video steps fall from 91 to 75 on these tasks and 1 step stays at
-  79-82: the gap in the first 20 episodes was a favourable draw for the 25-step settings, and tasks picked for
-  the largest gap regress.
-  - **One or five video steps are level with 25 in randomized scenes too.** With the six other tasks (20 episodes
-    each) the 10-task averages are 90.1 / 90.7 / 89.7 for 25 / 5 / 1 video steps.
-  - **No video denoising is task-dependent again:** turn_switch 66 against 86 (-20, se 7.0; -40 and -7 in the two
-    batches), stamp_seal -10 (se 5.9), place_dual_shoes +14 (se 8.6); 87.9 over the 10 tasks.
-  - Not yet run on the new seeds: the released setting (25 + 50), so the table compares with 25 + 10.
+  - **25, 5 and 1 video steps are level with one another** at 10 action steps: 81.5 / 83.0 / 80.5 on these tasks;
+    over the 10 tasks 1 + 10 against 25 + 10 is -0.4 (se 1.9). The order 25 > 5 > 1 of the first 200 episodes
+    does not repeat on the new seeds (25 + 10 is the lowest of the three there).
+  - **All settings with 10 action steps are below the released setting in both batches of seeds.** On the 30 new
+    episodes, which were not used to pick the tasks, the three settings with 1 to 25 video steps average -4.7
+    (se 4.0) and no video denoising -10.0 (se 5.1). Over the 10 tasks (these four with 50 episodes, the other six
+    with 20) the averages are 93.0 released, 90.1 / 90.7 / 89.7 for 25 / 5 / 1 video steps with 10 action steps
+    (their mean -2.8, se 1.3 clustered by task, 1.8 over episodes) and 87.9 with no video denoising (-5.1, se 2.9).
+  - So a loss of about 3 points under randomization is likely but not established, and if real it comes with
+    the cut from 50 to 10 action steps or from run-to-run noise, not from the video steps. In clean scenes the
+    same three settings average -0.8.
+  - **No video denoising is task-dependent again:** turn_switch 66 against 90 (-24, se 7.3), stamp_seal -16
+    (se 6.6), place_dual_shoes +4 (se 7.0).
 - Two runs needed repairs, neither changing an episode's seeds: another user's job joined card 6 and exhausted its
   memory (three tasks of "no video denoising" rerun in full), and the last stream of 1 + 5 was reclaimed by the
   idle rule at 13 of 20 episodes (rerun in full). The partial logs are kept as `*.log.partial` and not counted.

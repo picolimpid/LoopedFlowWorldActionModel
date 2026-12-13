@@ -650,3 +650,65 @@ Time per query is observing plus the action pass with 2 steps (batch 1, card oth
 - Using each of 2 loops for two cache positions is worse than using the second for three, at every budget.
 - The same pattern on 1,520 perturbed LIBERO-Plus records (k1: +0.0046 with 3 video loops, +0.0162 with 2).
   Full table: `results/e2/offline.txt`.
+
+### 8.2 Closed loop (2 steps, 10 executed actions per query; paired with the rows of sections 3 and 7)
+
+"a + v" is a action loops with v video loops. Model time per episode is the number of queries of the row times the
+time per query of 8.1 (rows with more failures run longer episodes and ask more queries). Differences are on the
+same initial states, se clustered by task.
+
+Standard LIBERO, 2,000 episodes per row:
+
+| Setting | ms per query | Model s per episode | Spatial | Object | Goal | Long | Average | vs 4 + 4 (se) |
+|---|---|---|---|---|---|---|---|---|
+| 4 + 4 (released) | 89.3 | 1.50 | 96.4 | 99.6 | 96.0 | 90.6 | 95.65 | |
+| 4 + 3 | 83.6 | 1.37 | 97.6 | 99.8 | 97.6 | 90.2 | 96.30 | +0.65 (0.79) |
+| 3 + 3 | 73.2 | 1.24 | 97.8 | 99.2 | 96.6 | 87.4 | 95.25 | -0.40 (0.99) |
+| 2 + 4 (section 3) | 68.6 | 1.17 | 97.4 | 98.8 | 92.2 | 90.0 | 94.60 | -1.05 (1.17) |
+| 1 + 4 (section 3) | 58.2 | 1.08 | 94.4 | 98.6 | 87.0 | 85.0 | 91.25 | -4.40 (1.26) |
+| 1 + 3 | 52.5 | 0.95 | 95.4 | 99.6 | 91.2 | 85.4 | 92.90 | -2.75 (1.38) |
+| 4 + 2 | 77.7 | | 86.6 | 95.0 | 93.2 | 75.4 | 87.55 | -8.10 (2.64) |
+| 1 + 2 | 46.6 | | 79.0 | 89.8 | 82.4 | 69.0 | 80.05 | -15.60 (3.51) |
+
+LIBERO-Plus, 1,400 cases (pilot 280 + guard 420 + new 700), one episode per case:
+
+| Setting | Model s per episode | pilot | guard | new | all 1,400 | vs 4 + 4 (se) | vs the same action budget with 4 video loops (se) |
+|---|---|---|---|---|---|---|---|
+| 4 + 4 (released) | 2.48 | 65.36 | 68.81 | 67.71 | 67.57 | | |
+| 4 + 3 | 2.31 | 65.00 | 67.86 | 68.00 | 67.36 | -0.21 (0.98) | -0.21 (0.98) |
+| 3 + 4 (section 7) | 2.23 | 66.79 | 62.14 | 66.86 | 65.43 | -2.14 (1.06) | |
+| 3 + 3 | 2.12 | 60.71 | 64.05 | 64.43 | 63.57 | -4.00 (1.08) | -1.86 (1.03) |
+| 1 + 4 (section 7) | 1.79 | 56.07 | 56.90 | 59.57 | 58.07 | -9.50 (1.18) | |
+| 1 + 3 | 1.64 | 53.93 | 56.90 | 58.14 | 56.93 | -10.64 (1.20) | -1.14 (1.09) |
+| 4 + 2 | | 50.00 | 53.81 | 54.57 | 53.43 | -14.14 (1.29) | -14.14 (1.29) |
+| 1 + 2 | | 35.71 | 43.81 | 43.57 | 42.07 | -25.50 (1.40) | -16.00 (1.33) |
+
+- **The fourth video loop is free at 4 action loops**, with and without perturbation: +0.65 (se 0.79) on 2,000
+  LIBERO episodes and -0.21 (se 0.98) on 1,400 perturbed cases, for 5.8 ms of the 89.3 ms per query (6%). The
+  offline cost of this setting (mae 0.0219) is the same as that of 3 action loops, which lose 2.1 points under
+  perturbation; equal offline mae does not mean equal closed-loop cost.
+- **Below 4 action loops it is free only without perturbation.** LIBERO: 1 + 3 against 1 + 4 is +1.65 (se 0.87),
+  3 + 3 against 3 + 4 is +0.50 (se 1.36, on the 800 episodes the 3 + 4 row has). LIBERO-Plus: -1.14 (se 1.09) at
+  1 loop and -1.86 (se 1.03) at 3 loops; 3 + 3 is level with 2 + 4 there (+0.50, se 1.12) at 7% more time.
+- **Two video loops are not usable:** -8 to -16 points on LIBERO and -14 to -16 under perturbation, where the
+  offline cost (0.02 to 0.05) had suggested about the cost of one action loop.
+
+### 8.3 A baseline for every saving: more executed actions per query (`--executed`, `scripts/run_executed.sh`)
+
+The released protocol executes 10 of the 32 predicted actions before the next query. Executing more of them
+needs no change to the model and removes queries. Unedited 4 + 4 model, same initial states:
+
+| Executed actions per query | Queries per episode (LIBERO) | Model s per episode (LIBERO) | LIBERO (2,000) | vs 10 (se) | Model s per episode (Plus) | LIBERO-Plus (1,400) | vs 10 (se) |
+|---|---|---|---|---|---|---|---|
+| 10 (released) | 16.7 | 1.50 | 95.65 | | 2.48 | 67.57 | |
+| 15 | 11.3 | 1.01 | 95.60 | -0.05 (0.54) | 1.65 | 67.64 | +0.07 (1.04) |
+| 20 | 8.7 | 0.77 | 95.15 | -0.50 (0.59) | 1.27 | 66.50 | -1.07 (1.14) |
+
+- **Executing 15 actions costs nothing measurable and removes a third of the model time; 20 actions remove half
+  of it** at -0.5 (se 0.6) and -1.1 (se 1.1). No setting with fewer loops comes close at the same model time
+  per episode: the cheapest one, 1 + 3, removes 36% and loses 2.75 points on LIBERO and 10.6 under perturbation;
+  the alternating schedule of section 7 removes 15 to 16% and loses 0.95 and 1.2.
+- So if the aim is total model time, the number of executed actions is the first setting to change, and a
+  reduction of loops has to show a gain on top of it (rows running). What fewer loops change and executed
+  actions do not is the time of one query, i.e. how old the observation is when the first action of a chunk is
+  executed; LIBERO and LIBERO-Plus are static scenes and do not measure that.

@@ -187,7 +187,7 @@ def run_task(ask, suite_name, task_id, args):
                     image, state = observation(obs)
                     chunk = ask(dict(image=image, state=state, instruction=instruction, seed=args.seed,
                                      loops=args.loops, steps=args.steps, query=queries))
-                    pending = to_libero_actions(chunk)[:EXECUTED_ACTIONS].tolist()
+                    pending = to_libero_actions(chunk)[:args.executed].tolist()
                     if args.save_queries:
                         records.append((episode, queries, np.round((image + 1) * 127.5).astype(np.uint8),
                                         state.astype(np.float32)))
@@ -245,7 +245,8 @@ def worker(index, args, todo, requests, reply):
 # ---------------------------------------------------------------------------------------------- main
 def summarize(args):
     summary = dict(model=args.model, loops=args.loops, steps=args.steps, seed=args.seed, render=args.render,
-                   edit=args.edit, init=args.init, trials=args.trials, max_batch=args.max_batch, suites={})
+                   edit=args.edit, init=args.init, trials=args.trials, max_batch=args.max_batch,
+                   executed=args.executed, suites={})
     for suite_name in args.suites:
         results = [json.loads(p.read_text()) for p in sorted((Path(args.out) / suite_name).glob('task*.json'))]
         successes, trials = sum(r['successes'] for r in results), sum(r['trials'] for r in results)
@@ -287,6 +288,8 @@ def main():
     p.add_argument('--save-queries', help='directory for the observations of every query (uint8 images, states)')
     p.add_argument('--edit', help='an edit file of lwm.armc_fit for the fixed model (its loop count replaces --loops)')
     p.add_argument('--cases', help='JSON list of [suite, task index] to run in place of --suites and --tasks')
+    p.add_argument('--executed', type=int, default=EXECUTED_ACTIONS,
+                   help='actions of the 32-action chunk executed before the next query (released protocol: 10)')
     p.add_argument('--out', required=True)
     args = p.parse_args()
     args.suites = args.suites.split(',')

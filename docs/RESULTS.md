@@ -19,9 +19,9 @@
    video denoising and 10 action steps: 92.5% against 90.5% on 10 tasks x 20 episodes, at 0.50 s instead of 4.16 s
    per query. On 8 harder tasks one video step is level with the released setting (71.1 against 69.6 on 280
    episodes); no video denoising loses 18 points on two tasks and gains 22 on a third. In randomized scenes
-   (10 tasks x 50 episodes) the settings with 10 action steps are about 3 points below the released one (92.2
-   against 89.4 / 89.0 / 88.6 for 25 / 5 / 1 video steps), so the video steps are free there too and the action
-   steps are not (section 6).
+   (10 tasks x 50 episodes) every reduced setting is 2 to 4 points below the released one (92.2; 1 + 10 gives
+   88.6, 1 + 50 gives 90.4): 10 instead of 50 action steps cost 2.3 points (se 1.2), and one video step loses
+   only on one task (section 6).
 5. *Under perturbation every reduced loop budget costs success* (1,400 LIBERO-Plus cases: 1 / 2 / 3 loops are 9.5 /
    4.5 / 2.1 points below 4 loops), and no decider recovers it: a budget per perturbation category, per episode or
    per query (a kernel decider on the action tokens) is level with or below a random choice at the same share of
@@ -440,32 +440,40 @@ episodes per task instead of 100. Scripts: `scripts/run_flowwam*.sh`, `scripts/f
     The 3 points come from place_can_basket alone, and the two settings differ by 0.08 s per query, so there is
     little for a decider to save here; what it could add is success on tasks where the imagined future misleads.
 
-### Randomized scenes (`demo_randomized`): 10 action steps cost about 3 points, video steps nothing more
+### Randomized scenes (`demo_randomized`): every reduced setting is 2 to 4 points below the released one
 
 The same 10 tasks in RoboTwin's randomized configuration: a random background texture on the table and the wall,
 distractor objects on the table, random lighting, table height +-0.03 m (`TASK_CONFIG=demo_randomized`; the paper
 reports 92.1% over all 50 tasks). 50 episodes per task and setting: 20 with the seeds of the clean runs and 30
-with other seeds (`SEED=1`), so 500 episodes per row. Differences are paired by seed with the released setting;
-the two standard errors are clustered by task (10 tasks) and over episodes. Seconds per query as in the table
-above (models kept on the card).
+with other seeds (`SEED=1`), so 500 episodes per row (`scripts/run_flowwam_rand500.sh`). Differences are paired by
+seed with the released setting; the two standard errors are clustered by task (10 tasks) and over episodes.
+Seconds per query as in the table above (models kept on the card); the two marked ~ are not measured but computed
+from the measured 0.042 s per action step.
 
 | Video + action steps | adjust_bottle | beat_block_hammer | click_bell | move_stapler_pad | place_dual_shoes | place_object_stand | press_stapler | rotate_qrcode | stamp_seal | turn_switch | Average | vs released setting (se by task, by episode) | First 20 / next 30 episodes | s per query |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 25 + 50 (released setting) | 100 | 100 | 92 | 88 | 78 | 98 | 88 | 94 | 94 | 90 | **92.2** | | | 4.16 |
 | 25 + 10 | 100 | 100 | 90 | 84 | 68 | 94 | 94 | 90 | 88 | 86 | **89.4** | -2.8 (1.3, 1.6) | -1.0 / -4.0 | 2.50 |
+| 1 + 50 | 100 | 100 | 88 | 80 | 86 | 96 | 90 | 92 | 96 | 76 | **90.4** | -1.8 (1.9, 1.6) | -2.0 / -1.7 | ~2.2 |
+| 1 + 20 | 100 | 96 | 88 | 84 | 86 | 92 | 94 | 92 | 92 | 76 | **90.0** | -2.2 (1.9, 1.7) | -5.0 / -0.3 | ~1.0 |
 | 5 + 10 | 100 | 96 | 92 | 80 | 80 | 88 | 90 | 92 | 88 | 84 | **89.0** | -3.2 (1.3, 1.6) | -3.5 / -3.0 | 0.89 |
 | 1 + 10 | 100 | 98 | 82 | 80 | 78 | 94 | 94 | 96 | 90 | 74 | **88.6** | -3.6 (2.0, 1.7) | -6.0 / -2.0 | 0.58 |
 | no video denoising, + 10 | 100 | 98 | 100 | 78 | 82 | 96 | 92 | 92 | 78 | 66 | **88.2** | -4.0 (3.1, 1.7) | -6.0 / -2.7 | 0.50 |
 
 - **The released setting holds in randomized scenes:** 92.2% on 500 episodes (90.5% on 200 in clean scenes).
-- **Every setting with 10 action steps is about 3 points below it.** The three settings with 1 to 25 video steps
-  average -3.2 (se 1.2 by task, 1.3 by episode), with the same size in both batches of seeds (-3.5 and -3.0). In
-  clean scenes the same three settings average -0.8 on 200 episodes, where a loss of this size could not be seen.
-- **The number of video steps adds nothing to that:** 25 / 5 / 1 / 0 video steps give 89.4 / 89.0 / 88.6 / 88.2;
-  1 + 10 against 25 + 10 is -0.8 (se 2.0). Since 25 + 10 differs from the released setting only in the action
-  steps (-2.8, se 1.3), the loss comes with the cut from 50 to 10 action steps.
-- **No video denoising is task-dependent again:** turn_switch 66 against 90 (-24, se 7.3 over episodes),
-  stamp_seal -16 (se 6.6), click_bell +8 (se 3.9). One video step also loses on turn_switch (-16, se 6.6).
+- **Every reduced setting is below it, by 1.8 to 4.0 points;** the six together average -2.9 (se 1.6 by task, 1.2
+  by episode). No single row is separable from the released setting (each is 1 to 2.2 standard errors). In clean
+  scenes the same settings were level on 200 episodes, where a loss of this size could not be seen.
+- **Action steps, 50 to 10: -2.3 (se 1.2).** From the four rows with 25 or 1 video steps and 50 or 10 action
+  steps (1,000 paired episodes); -2.5 and -2.2 in the two batches of seeds, -2.2 without turn_switch. Restoring
+  the 50 action steps at one video step gives 90.4, +1.8 (se 1.6) over 1 + 10; 20 action steps give 90.0.
+- **Video steps, 25 to 1: -1.3 (se 1.2 by episode, 1.9 by task), all of it in turn_switch.** That task succeeds in
+  45 and 43 of 50 episodes with 25 video steps, 42 with 5, 38 / 38 / 37 with 1 (whatever the action steps) and 33
+  with none: -12.7 (se 4.8) for one step, with the same sign in both batches of seeds. Over the other nine tasks
+  the effect of the video steps is +0.0 (se 1.5).
+- **No video denoising** also loses on stamp_seal (-16, se 6.6) and gains on click_bell (+8, se 3.9).
+- **What to use under randomization:** 1 + 10 costs 3.6 points (se 1.7 to 2.0) at 7 times less time per query;
+  1 + 20 costs 2.2 at about 4 times less. Nothing reduced is shown to be free here.
 - **How the picture formed, as a caution about 200 episodes.** The first 20 episodes per task alone showed the
   order 25 > 5 > 1 video steps (94.0 / 91.5 / 89.0 with 10 action steps) and no loss for 25 + 10 (-1.0). On the
   30 new episodes of the four tasks that had differed most, 25 + 10 fell from 91 to 75 and was the lowest of the

@@ -103,7 +103,7 @@ def report(a):
 def edits(a):
     """Edit files for lwm.libero_eval --edit: an action budget of the ladder with a video setting."""
     import torch
-    from lwm.edits import plain
+    plain = lambda k: dict(name=f'unedited_k{k}', loops=k, loop_slots=list(range(1, k + 1)), maps={}, gain=None, weights={})
     folder = ROOT / 'results/e2/edits'
     folder.mkdir(parents=True, exist_ok=True)
     for x, spec in ACTION.items():

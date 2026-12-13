@@ -616,3 +616,37 @@ The alternating schedule on all three sets of cases (pilot 280, guard 420, new 7
 - Without perturbation the alternation has no advantage over a fixed 2 loops: +0.10 (se 1.23) at 5 ms more per
   query, and at the time of 2 loops (k1 on 2 of 3 queries) -0.95 (se 1.36). Its advantage is specific to the
   perturbed cases, where 2 loops lose 4.5 points and the alternation 1.2.
+
+## 8. E2: the video branch with fewer loops (`lwm.video_loops`)
+
+Observing (image encoding and the video expert's pass that fills the key/value cache) takes 36 of the 58 to 89 ms
+of a query and was the same in every row so far. Here the video expert runs 3, 2 or 1 of its 4 core loops; the
+cache positions of the loops not run reuse the keys/values of the last loop run, and the coda blocks run on the
+state after it (`lwm.edits.video_cache`; with 4 loops the new path reproduces the model's cache exactly). No
+weight is changed. The action budgets are the ladder of section 7: k4 unedited, k3 and k2 with alignment and
+gain, k1 with the closed-form rewrite.
+
+### 8.1 Offline (1,293 report records; mae to the chunk of 4 action + 4 video loops, se clustered by episode)
+
+Time per query is observing plus the action pass with 2 steps (batch 1, card otherwise idle,
+`results/e2/offline.latency.json`): image encoding 8.5 ms; observing 35.8 / 30.1 / 24.2 / 18.6 ms with 4 / 3 / 2 /
+1 video loops; action pass 53.5 / 43.1 / 32.8 / 22.4 ms with 4 / 3 / 2 / 1 loops.
+
+| Action budget | 4 video loops | 3 video loops | 2 video loops | 2 video loops, each used twice | 1 video loop |
+|---|---|---|---|---|---|
+| k4 | 0 (89.3 ms) | 0.0219 (83.6 ms) | 0.0500 (77.7 ms) | 0.0536 | 0.1157 (72.1 ms) |
+| k3 | 0.0224 (78.9 ms) | 0.0297 (73.2 ms) | 0.0537 (67.3 ms) | 0.0664 | 0.1243 (61.7 ms) |
+| k2 | 0.0397 (68.6 ms) | 0.0447 (62.9 ms) | 0.0673 (57.0 ms) | 0.0712 | 0.1427 (51.4 ms) |
+| k1 | 0.0361 (58.2 ms) | 0.0427 (52.5 ms) | 0.0586 (46.6 ms) | 0.1097 | 0.1347 (41.0 ms) |
+
+- **A video loop is worth less time than an action loop:** 5.8 ms against 10.4 ms (with 2 denoising steps). At 4
+  action loops, dropping the fourth video loop costs the same mae as dropping an action loop with alignment and
+  gain (0.0219 against 0.0224) for half the saving.
+- **Below 4 action loops the fourth video loop is nearly free:** +0.0073 (se 0.0003) at k3, +0.0050 (0.0003) at
+  k2, +0.0066 (0.0004) at k1. Those budgets do not read video loop 4; all that changes is the keys/values of the
+  coda. k1 with 3 video loops is a new cheapest point, 52.5 ms at mae 0.0427.
+- **Dropping two video loops costs 0.02 to 0.03** at k1 to k3 (0.05 at k4), about as much as an action loop; with
+  one video loop every budget is at 0.12 to 0.14.
+- Using each of 2 loops for two cache positions is worse than using the second for three, at every budget.
+- The same pattern on 1,520 perturbed LIBERO-Plus records (k1: +0.0046 with 3 video loops, +0.0162 with 2).
+  Full table: `results/e2/offline.txt`.

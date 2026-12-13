@@ -32,11 +32,13 @@ Requests
         kv_cos_k, kv_cos_v [n, 4, 4]: cosine similarity (per token, then mean over tokens and the 6 core blocks) of
         the cached video keys / values of loop i and loop j; kv_rel_k, kv_rel_v [n, 4, 4]: |K_i - K_j| / |K_j|;
         update [n, steps, 4]: |x_r - x_(r-1)| / |x_(r-1)| of the action tokens over executed loop r (x_0: after pre).
-    {"type": "latency", "pools": {...}, "records": [ids], "repeats": 30, "steps": [2, 10], "out": x.json}
+    {"type": "latency", "pools": {...}, "records": [ids], "repeats": 30, "steps": [2, 10], "video": [], "out": x.json}
         wall-clock seconds for one observation at a time (batch 1, after warm-up; median over records x repeats):
         "observe" (image encoding, the video pass that fills the key/value cache, text keys/values) and "act" for
-        every number of loops and of denoising steps. Meaningful only on a card that runs nothing else.
-A side is {"name", "loops": k, "loop_slots": optional list, "gain": optional g, "steps" / "mix": optional lists with
+        every number of loops and of denoising steps; "observe_video" the same as "observe" for each video setting
+        in "video" (lwm.edits.video_cache), "encode" the image encoding alone. Meaningful only on a card that runs
+        nothing else.
+A side is {"name", "loops": k, "loop_slots": optional list, "gain": optional g, "video": optional video setting, "steps" / "mix": optional lists with
 one number per executed loop (see lwm.edits), "file": optional path}. The file is
 either an edit of lwm.edits (torch .pt: maps, gain, weight deltas) or replacement tensors for parameters of the
 action expert (.safetensors), which become weight deltas against the checkpoint.
@@ -102,7 +104,7 @@ class Engine:
         elif path:
             loaded = torch.load(path, map_location='cpu', weights_only=False)
             edit.update(maps=loaded.get('maps', {}), gain=loaded.get('gain'), weights=loaded.get('weights', {}),
-                        steps=loaded.get('steps'), mix=loaded.get('mix'))
+                        steps=loaded.get('steps'), mix=loaded.get('mix'), video=loaded.get('video'))
             if loaded.get('loops') == k:
                 edit['loop_slots'] = loaded['loop_slots']
             elif edit['maps']:
@@ -112,6 +114,8 @@ class Engine:
             edit['loops'] = len(edit['loop_slots'])
         if side.get('gain') is not None:
             edit['gain'] = float(side['gain'])
+        if side.get('video'):       # video loops executed, see lwm.edits.video_cache
+            edit['video'] = [int(x) for x in side['video']]
         for key in ('steps', 'mix'):
             if side.get(key):
                 edit[key] = [float(x) for x in side[key]]
@@ -220,7 +224,7 @@ class Engine:
     def latency(self, req):
         ids, repeats = list(req['records']), int(req.get('repeats', 30))
         clock = lambda: (torch.cuda.synchronize(), time.perf_counter())[1]
-        observe, act = [], {}
+        observe, act, observe_video, encode = [], {}, {}, []
         for i in ids:
             part = load_records(req['pools'], [i])
             images = np.stack([x['image'] for x in part]).astype(np.float32) / 127.5 - 1
@@ -232,6 +236,19 @@ class Engine:
                     ctx = FixedContext(self.model, self.model.encode_image(image), proprio, context, mask)
                 if rep >= 3:
                     observe.append(clock() - t0)
+            for video in req.get('video', []):       # observing with fewer video loops (lwm.edits.video_cache)
+                for rep in range(repeats + 3):
+                    t0 = clock()
+                    with torch.autocast('cuda', dtype=torch.bfloat16):
+                        FixedContext(self.model, self.model.encode_image(image), proprio, context, mask, video=video)
+                    if rep >= 3:
+                        observe_video.setdefault(''.join(map(str, video)), []).append(clock() - t0)
+            for rep in range(repeats + 3):           # image encoding alone
+                t0 = clock()
+                with torch.autocast('cuda', dtype=torch.bfloat16):
+                    self.model.encode_image(image)
+                if rep >= 3:
+                    encode.append(clock() - t0)
             noise = self.noise(42, 1)
             for steps in req.get('steps', [2, 10]):
                 for k in (1, 2, 3, 4):
@@ -242,6 +259,8 @@ class Engine:
                         if rep >= 3:
                             act.setdefault(f'k{k}_n{steps}', []).append(clock() - t0)
         result = dict(observe=float(np.median(observe)), act={k: float(np.median(v)) for k, v in act.items()},
+                      observe_video={k: float(np.median(v)) for k, v in observe_video.items()},
+                      encode=float(np.median(encode)),
                       records=len(ids), repeats=repeats, gpu=torch.cuda.get_device_name(0))
         Path(req['out']).write_text(json.dumps(result, indent=1))
         return result

@@ -20,7 +20,8 @@ from loopedwam.models.loopedwam import ACTION_HORIZON, load_checkpoint
 def fixed_rollout(model, latents, proprio, context, context_mask, noise, loops, steps, edit=None):
     """Normalized action chunks [B, 32, A] from the fixed LoopedWAM with `loops` action loops (or an edit) and `steps` steps."""
     from lwm.edits import FixedContext, plain
-    return FixedContext(model, latents, proprio, context, context_mask).rollout(noise, steps, edit or plain(loops))
+    edit = edit or plain(loops)
+    return FixedContext(model, latents, proprio, context, context_mask, video=edit.get('video')).rollout(noise, steps, edit)
 
 
 class BudgetPolicy:
@@ -55,7 +56,8 @@ class BudgetPolicy:
         c = self.choice
         self.chosen, out = [], []
         for i in range(len(noise)):
-            ctx = FixedContext(parent, latents[i:i + 1], proprio[i:i + 1], context[i:i + 1], mask[i:i + 1])
+            one = (parent, latents[i:i + 1], proprio[i:i + 1], context[i:i + 1], mask[i:i + 1])
+            ctx = None      # built after the choice where the choice does not read it, with the chosen edit's video loops
             if c.get('period') and (self.query[i] if self.query else 0) % c['period'] not in c['phases']:
                 low = False
             elif c['kind'] == 'always':
@@ -64,13 +66,15 @@ class BudgetPolicy:
                 low = self._random.random() < c['share']
             else:
                 d = c['decider']
+                ctx = FixedContext(*one)
                 x = (ctx.pre_state(noise[i:i + 1], steps).double().cpu() - d['mu']) / d['sd']
                 dist = (x ** 2).sum(1)[:, None] + d['norm'][None] - 2 * x @ d['support'].T
                 low = float(torch.exp(-d['g'] * dist) @ d['alpha'] + d['mean']) <= c['threshold']
             name = c['low_name'] if low else c['high_name']
-            edit = c['low'] if low else c['high']
+            edit = (c['low'] if low else c['high']) or plain(4)
             self.chosen.append(name)
-            out.append(ctx.rollout(noise[i:i + 1], steps, edit or plain(4)))
+            ctx = ctx or FixedContext(*one, video=edit.get('video'))
+            out.append(ctx.rollout(noise[i:i + 1], steps, edit))
         return torch.cat(out)
 
     def parent(self, name):

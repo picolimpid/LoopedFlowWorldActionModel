@@ -474,6 +474,11 @@ from the measured 0.042 s per action step.
 - **No video denoising** also loses on stamp_seal (-16, se 6.6) and gains on click_bell (+8, se 3.9).
 - **What to use under randomization:** 1 + 10 costs 3.6 points (se 1.7 to 2.0) at 7 times less time per query;
   1 + 20 costs 2.2 at about 4 times less. Nothing reduced is shown to be free here.
+- **A setting per task does not help.** Choosing per task between 1 + 10 and the released setting on the first
+  20 episodes (the released one where 1 + 10 is more than 5 points lower: three tasks) and scoring on the other
+  30 gives 89.0 at 1.65 s per query, -1.3 (se 1.5) against the released setting there; the fixed 1 + 20 gives
+  90.0 at about 1.0 s and the fixed 1 + 10 88.3 at 0.58 s. Chosen on the 30 and scored on the 20 it is -4.0
+  (se 2.1). With 20 to 30 episodes per task the choice follows noise, except for turn_switch.
 - **How the picture formed, as a caution about 200 episodes.** The first 20 episodes per task alone showed the
   order 25 > 5 > 1 video steps (94.0 / 91.5 / 89.0 with 10 action steps) and no loss for 25 + 10 (-1.0). On the
   30 new episodes of the four tasks that had differed most, 25 + 10 fell from 91 to 75 and was the lowest of the

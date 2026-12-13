@@ -14,6 +14,9 @@ An edit is a plain dict (saved with torch.save):
     mix         optional, one number per executed loop: the loops run unchanged and the core's output is
                 x_pre + sum_r mix[r-1] * (x_r - x_(r-1)) (gain g is mix = [g] * k)
     weights     {parameter name in the action expert: tensor added to it}, active at every application (tied)
+    video       optional, 4 numbers: for each loop position of the video cache, the executed video loop whose
+                keys/values fill it. [1, 2, 2, 2]: the video expert runs 2 of its 4 core loops and the positions of
+                loops 3 and 4 reuse loop 2; its coda runs after the last executed loop (see video_cache)
 Maps add parameters next to the model; weights change the model's own (tied) parameters.
 """
 from __future__ import annotations
@@ -120,6 +123,43 @@ def edited_core(mot, tokens, freqs, tmod, context_mask, keys, values, mask, *, e
     return x
 
 
+def video_setting(video):
+    """An edit's 'video' entry as a tuple, None for the model's own 4 loops."""
+    video = tuple(int(v) for v in video) if video else None
+    if video is not None and (len(video) != LOOPS or sorted(set(video)) != list(range(1, max(video) + 1))):
+        raise ValueError(f'video {video}: {LOOPS} numbers that use every loop from 1 to their maximum')
+    return None if video == tuple(range(1, LOOPS + 1)) else video
+
+
+def video_cache(model, latents, context, context_mask, video=None):
+    """The video keys/values of the 30 virtual layers and the action rows of the attention mask (model.prefill),
+    with the video expert running only max(video) core loops: cache position r (1..4) holds the keys/values of
+    executed loop video[r-1], and the coda blocks run on the state after the last executed loop."""
+    video = video_setting(video)
+    if video is None:
+        return model.prefill(latents, context, context_mask)
+    timestep = torch.zeros((latents.shape[0],), dtype=latents.dtype, device=model.device)
+    tokens, _, t_mod, video_context, video_mask, freqs, _, _, _, per_frame = model.video_expert.prepare(
+        x=latents, timestep=timestep, context=context, context_mask=context_mask, action=None,
+        fuse_vae_embedding_in_latents=True)
+    n = int(tokens.shape[1])
+    attention = model._build_mot_attention_mask(n, ACTION_HORIZON, per_frame, tokens.device)
+    mot, expert, own = model.mot, model.mot.mixtures['video'], attention[:n, :n]
+    state = [tokens]
+
+    def run(index):
+        block = expert.blocks[index]
+        io = mot._build_expert_attention_io(expert, block, state[0], freqs, t_mod)
+        state[0] = mot._post(block, io, mot._mixed_attention(*io[:3], own), video_context, video_mask)
+        return io[1], io[2]
+
+    pre = [run(j) for j in range(PRE)]
+    loops = [[run(PRE + j) for j in range(CORE)] for _ in range(max(video))]
+    coda = [run(PRE + CORE + j) for j in range(CODA)]
+    kv = pre + [pair for r in video for pair in loops[r - 1]] + coda
+    return [k for k, _ in kv], [v for _, v in kv], attention[n:, :]
+
+
 @contextmanager
 def applied(model, edit):
     """Add the edit's weight deltas to the action expert for the duration of the block, then restore exactly."""
@@ -140,13 +180,23 @@ class FixedContext:
     """Everything of one batch of observations that does not depend on the action pass: the video key/value cache,
     the text keys/values and the masks of the fixed model."""
 
-    def __init__(self, model, latents, proprio, context, context_mask):
+    def __init__(self, model, latents, proprio, context, context_mask, video=None):
+        """`video`: the video setting the cache is built with (an edit's 'video' entry; None: all 4 loops)."""
         self.model = model
         context, context_mask = model._append_proprio_to_context(context, context_mask, proprio)
-        self.keys, self.values, self.attention = model.prefill(latents, context, context_mask)
+        self._video_inputs = (latents, context, context_mask)
+        self.keys, self.values, self.attention = video_cache(model, latents, context, context_mask, video)
+        self._caches = {video_setting(video): (self.keys, self.values)}
         expert = model.action_expert
         self.mask = context_mask[:, None, :].expand(-1, ACTION_HORIZON, -1)
         self.text_kv = cache_text_kv(expert, expert.text_embedding(context))
+
+    def cache(self, edit):
+        """The video keys/values an edit reads: those of its 'video' setting, computed once per context."""
+        video = video_setting(edit.get('video'))
+        if video not in self._caches:
+            self._caches[video] = video_cache(self.model, *self._video_inputs, video)[:2]
+        return self._caches[video]
 
     def schedule(self, steps, like):
         return self.model.infer_action_scheduler.build_inference_schedule(
@@ -156,9 +206,9 @@ class FixedContext:
         expert = self.model.action_expert
         emb = expert.time_embedding(sinusoidal_embedding_1d(expert.freq_dim, t.expand(len(z))))
         tmod = expert.time_projection(emb).unflatten(1, (6, expert.hidden_dim))
+        keys, values = self.cache(edit)
         out = edited_core(self.model.mot, expert.action_encoder(z), expert.get_freqs(z.shape[1]), tmod, self.mask,
-                          self.keys, self.values, self.attention, edit=edit, text_kv=self.text_kv, step=step,
-                          trace=trace)
+                          keys, values, self.attention, edit=edit, text_kv=self.text_kv, step=step, trace=trace)
         return expert.post(out)
 
     def pre_state(self, noise, steps):

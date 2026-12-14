@@ -1,0 +1,97 @@
+{
+ "model": "fixed",
+ "loops": 4,
+ "steps": 2,
+ "seed": 42,
+ "render": "every",
+ "edit": "results/e2/policies/sched_k1v3_k4v3_alt.pt",
+ "init": "official",
+ "trials": 50,
+ "max_batch": 1,
+ "executed": 10,
+ "suites": {
+  "libero_spatial": {
+   "success_rate": 0.954,
+   "successes": 477,
+   "trials": 500,
+   "tasks": 10,
+   "errors": 0,
+   "per_task": {
+    "0": 1.0,
+    "1": 0.98,
+    "2": 1.0,
+    "3": 0.96,
+    "4": 0.92,
+    "5": 0.94,
+    "6": 0.9,
+    "7": 0.92,
+    "8": 1.0,
+    "9": 0.92
+   }
+  },
+  "libero_object": {
+   "success_rate": 0.996,
+   "successes": 498,
+   "trials": 500,
+   "tasks": 10,
+   "errors": 0,
+   "per_task": {
+    "0": 1.0,
+    "1": 1.0,
+    "2": 1.0,
+    "3": 0.96,
+    "4": 1.0,
+    "5": 1.0,
+    "6": 1.0,
+    "7": 1.0,
+    "8": 1.0,
+    "9": 1.0
+   }
+  },
+  "libero_goal": {
+   "success_rate": 0.956,
+   "successes": 478,
+   "trials": 500,
+   "tasks": 10,
+   "errors": 0,
+   "per_task": {
+    "0": 0.96,
+    "1": 0.96,
+    "2": 0.92,
+    "3": 0.92,
+    "4": 0.98,
+    "5": 0.96,
+    "6": 0.94,
+    "7": 1.0,
+    "8": 1.0,
+    "9": 0.92
+   }
+  },
+  "libero_10": {
+   "success_rate": 0.874,
+   "successes": 437,
+   "trials": 500,
+   "tasks": 10,
+   "errors": 0,
+   "per_task": {
+    "0": 0.96,
+    "1": 0.96,
+    "2": 0.92,
+    "3": 0.98,
+    "4": 0.4,
+    "5": 1.0,
+    "6": 0.7,
+    "7": 1.0,
+    "8": 0.84,
+    "9": 0.98
+   }
+  }
+ },
+ "average": 0.945,
+ "server": {
+  "batches": 34312,
+  "queries": 34312,
+  "mean_batch": 1.0,
+  "median_seconds_per_batch": 0.19562668912112713
+ }
+}
